@@ -248,18 +248,29 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/export.log"
           EXPORT_STATUS=${PIPESTATUS[0]}
           set -e
-          echo "===== FRAMEWORK PROVISIONING PROFILES ====="
-          find "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive/Products/Applications/LewuTech.app" \
-            -name 'embedded.mobileprovision' -print
-          echo "===== XCODE DISTRIBUTION LOG DETAILS ====="
-          find /var/folders -type d -name '*.xcdistributionlogs' -mmin -10 -print \
-            > "$RUNNER_TEMP/distribution-paths.txt"
+
+          echo "===== EXPORT STATUS: $EXPORT_STATUS ====="
+
+          echo "===== DISTRIBUTION LOG DIRECTORIES ====="
+          find "$TMPDIR" -maxdepth 2 \
+            -type d -name '*.xcdistributionlogs' -print
+
+          echo "===== DISTRIBUTION LOG DETAILS ====="
           while IFS= read -r LOG_DIR; do
             echo "---- $LOG_DIR ----"
-            grep -R -a -n -E \
-              'does not support provisioning profiles|RecoverySuggestion|provisioningProfiles|IDEProvisioningErrorDomain' \
+            grep -R -a -n -i -E \
+              'does not support provisioning profiles|RecoverySuggestion|provisioningProfiles|IDEProvisioningErrorDomain|error:' \
               "$LOG_DIR" 2>/dev/null || true
-          done < "$RUNNER_TEMP/distribution-paths.txt"
+          done < <(
+            find "$TMPDIR" -maxdepth 2 \
+              -type d -name '*.xcdistributionlogs' -print
+          )
+
+          echo "===== EXPORT LOG ERRORS ====="
+          grep -n -i -E \
+            'does not support provisioning profiles|error:|warning:' \
+            "$RUNNER_TEMP/export.log" | tail -100 || true
+
           exit "$EXPORT_STATUS"
           mkdir -p dist
           cp "$RUNNER_TEMP/ios-export"/*.ipa "dist/LewuTech-${{ matrix.app }}-${BUILD_NUMBER}.ipa"
