@@ -1,3 +1,4 @@
+```yaml
 name: Build iOS - App Store Connect
 
 on:
@@ -180,9 +181,16 @@ jobs:
 
           security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
 
-          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")
-          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy \
+            -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy \
+            -c 'Print Name' "$RUNNER_TEMP/profile.plist")
+
+          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy \
+            -c 'Print Entitlements:application-identifier' \
+            "$RUNNER_TEMP/profile.plist")
+
           echo "===== SOURCE PROVISIONING PROFILE ====="
           echo "Profile name: $PROFILE_NAME"
           echo "Profile UUID: $PROFILE_UUID"
@@ -192,12 +200,13 @@ jobs:
             -c 'Print Entitlements:aps-environment' \
             "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)
 
-           echo "Push Notifications entitlement: ${APS_ENVIRONMENT:-MISSING}"
+          echo "Push Notifications entitlement: ${APS_ENVIRONMENT:-MISSING}"
 
-           if [[ -z "$APS_ENVIRONMENT" ]]; then
-             echo "::error::GitHub Secret profile does not contain Push Notifications entitlement"
-             exit 1
+          if [[ "$APS_ENVIRONMENT" != "production" ]]; then
+            echo "::error::Provisioning profile must contain aps-environment=production"
+            exit 1
           fi
+
           if [[ "$PROFILE_APP_ID" != "$IOS_TEAM_ID.${{ matrix.bundle_id }}" ]]; then
             echo "::error::Provisioning profile app identifier does not match bundle ID"
             exit 1
@@ -248,6 +257,8 @@ jobs:
       - name: Archive iOS application
         working-directory: ${{ matrix.directory }}
         shell: bash
+        env:
+          PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
         run: |
           set -euo pipefail
 
@@ -283,30 +294,44 @@ jobs:
             DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
             PRODUCT_BUNDLE_IDENTIFIER='${{ matrix.bundle_id }}' \
             archive
-            echo "===== ARCHIVE EMBEDDED PROFILE ====="
-            APP_PATH="$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive/Products/Applications/LewuTech.app"
 
-            if [[ ! -f "$APP_PATH/embedded.mobileprovision" ]]; then
-              echo "::error::Archive does not contain embedded.mobileprovision"
-              exit 1
-            fi
+          echo "===== ARCHIVE EMBEDDED PROFILE ====="
 
-            security cms -D -i "$APP_PATH/embedded.mobileprovision" \
-              > "$RUNNER_TEMP/archive-profile.plist"
+          APP_PATH="$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive/Products/Applications/LewuTech.app"
 
-           ARCHIVE_PROFILE_NAME=$(/usr/libexec/PlistBuddy \
-             -c 'Print Name' "$RUNNER_TEMP/archive-profile.plist")
+          if [[ ! -f "$APP_PATH/embedded.mobileprovision" ]]; then
+            echo "::error::Archive does not contain embedded.mobileprovision"
+            exit 1
+          fi
 
-           ARCHIVE_PROFILE_UUID=$(/usr/libexec/PlistBuddy \
-             -c 'Print UUID' "$RUNNER_TEMP/archive-profile.plist")
+          security cms -D -i "$APP_PATH/embedded.mobileprovision" \
+            > "$RUNNER_TEMP/archive-profile.plist"
 
-           ARCHIVE_APS=$(/usr/libexec/PlistBuddy \
-             -c 'Print Entitlements:aps-environment' \
-             "$RUNNER_TEMP/archive-profile.plist" 2>/dev/null || true)
+          ARCHIVE_PROFILE_NAME=$(/usr/libexec/PlistBuddy \
+            -c 'Print Name' "$RUNNER_TEMP/archive-profile.plist")
 
-           echo "Archive profile name: $ARCHIVE_PROFILE_NAME"
-           echo "Archive profile UUID: $ARCHIVE_PROFILE_UUID"
-           echo "Archive Push Notifications: ${ARCHIVE_APS:-MISSING}"
+          ARCHIVE_PROFILE_UUID=$(/usr/libexec/PlistBuddy \
+            -c 'Print UUID' "$RUNNER_TEMP/archive-profile.plist")
+
+          ARCHIVE_APS=$(/usr/libexec/PlistBuddy \
+            -c 'Print Entitlements:aps-environment' \
+            "$RUNNER_TEMP/archive-profile.plist" 2>/dev/null || true)
+
+          echo "Source profile UUID: $PROFILE_UUID"
+          echo "Archive profile name: $ARCHIVE_PROFILE_NAME"
+          echo "Archive profile UUID: $ARCHIVE_PROFILE_UUID"
+          echo "Archive Push Notifications: ${ARCHIVE_APS:-MISSING}"
+
+          if [[ "$ARCHIVE_PROFILE_UUID" != "$PROFILE_UUID" ]]; then
+            echo "::error::Archive is using a different provisioning profile"
+            exit 1
+          fi
+
+          if [[ "$ARCHIVE_APS" != "production" ]]; then
+            echo "::error::Archive profile does not contain aps-environment=production"
+            exit 1
+          fi
+
       - name: Export signed IPA
         working-directory: ${{ matrix.directory }}
         shell: bash
@@ -399,3 +424,4 @@ jobs:
             "$RUNNER_TEMP/distribution.p12" \
             "$RUNNER_TEMP/app.mobileprovision" \
             "$HOME/.appstoreconnect/private_keys/AuthKey_"*.p8
+```
