@@ -423,4 +423,3 @@ jobs:
             "$RUNNER_TEMP/distribution.p12" \
             "$RUNNER_TEMP/app.mobileprovision" \
             "$HOME/.appstoreconnect/private_keys/AuthKey_"*.p8
-```
