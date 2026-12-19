@@ -34,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STAFF='{"app":"staff","label":"LewuTech nhân viên","directory":"mobile","bundle_id":"vn.lewutech.ops","profile_secret":"IOS_STAFF_PROVISIONING_PROFILE_BASE64","firebase_secret":"STAFF_GOOGLE_SERVICE_INFO_PLIST_BASE64","server_variable":"MOBILE_SERVER_URL"}'
+          STAFF='{"app":"staff","label":"LewuTech nhân viên","directory":"mobile","bundle_id":"vn.lewutech.ops","profile_secret":"IOS_STAFF_PROVISIONING_PROFILE_BASE64","firebase_secret":"GOOGLE_SERVICE_INFO_PLIST","server_variable":"MOBILE_SERVER_URL"}'
           CUSTOMER='{"app":"customer","label":"LewuTech CSKH","directory":"customer-app","bundle_id":"vn.lewutech.cskh","profile_secret":"IOS_CUSTOMER_PROVISIONING_PROFILE_BASE64","firebase_secret":"CUSTOMER_GOOGLE_SERVICE_INFO_PLIST_BASE64","server_variable":"CUSTOMER_SERVER_URL"}'
           case "$APP_CHOICE" in
             staff) APPS="[$STAFF]" ;;
