@@ -1,0 +1,71 @@
+{#- Yêu cầu xuất kho trên trang chi tiết WO kỹ thuật (lwt/wms/stock_requests.py). Biến: wo, wo.sr -#}
+{% set sr = wo.sr %}
+{% if sr.prompt %}
+<div class="detail-card" style="grid-column:1/-1;border:1px solid var(--amber);background:var(--surface)">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px"><b>📦 Đề xuất vật tư / thiết bị cho WO này?</b>
+      <div style="font-size:12px;color:var(--muted)">Lập phiếu yêu cầu xuất kho theo chủng loại và số lượng — kho nhận yêu cầu để xuất cho KTV. Không cần thì bấm Bỏ qua.</div></div>
+    <button class="btn btn-primary" onclick="srOpen()">+ Lập yêu cầu xuất kho</button>
+    <button class="btn btn-ghost" onclick="srSkip()">Bỏ qua</button>
+  </div>
+</div>
+{% endif %}
+{% if sr.requests or (sr.can_request and not sr.prompt) %}
+<div class="detail-card">
+  <div class="detail-card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📦 Yêu cầu xuất kho {% if sr.requests %}<span class="badge b-gray" style="font-size:10px">{{sr.requests|length}}</span>{% endif %}</span>
+    {% if sr.can_request %}<button class="btn btn-ghost btn-sm" onclick="srOpen()">+ Yêu cầu</button>{% endif %}
+  </div>
+  <div class="card-body" style="font-size:12px">
+    {% for r in sr.requests %}{% set stt = sr.status_map.get(r.status, (r.status,'gray')) %}
+    <div style="border-top:1px dashed var(--border);padding:6px 0">
+      <b style="font-family:monospace">{{r.req_no}}</b> <span class="badge b-{{stt[1]}}" style="font-size:10px">{{stt[0]}}</span>
+      <span style="color:var(--muted)">· {{r.from_wh or '—'}} → {{r.to_wh or '—'}} · {{r.requester or ''}} {{r.created_at.strftime('%d/%m %H:%M') if r.created_at}}</span>
+      <div>{% for l in r.lines %}<span style="display:inline-block;margin:2px 8px 0 0">{{l.name}} <b>{{'%g'|format(l.issued_qty|float)}}/{{'%g'|format(l.quantity|float)}}</b> {{l.uom}}</span>{% endfor %}</div>
+      {% if r.reason %}<div style="color:var(--muted)">Lý do: {{r.reason}}</div>{% endif %}
+      {% if r.status == 'pending' and (r.requested_by == user_id or role in ['admin','director','team_leader','coordinator']) %}<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="srCancel({{r.id}})">Hủy yêu cầu</button>{% endif %}
+    </div>
+    {% else %}<div style="color:var(--muted)">{{'Đã bỏ qua đề xuất vật tư.' if sr.skipped else 'Chưa có yêu cầu.'}}</div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if sr.can_request %}
+<div class="modal-overlay" id="mStockReq">
+  <div class="modal modal-lg">
+    <div class="modal-title">📦 Yêu cầu xuất kho cho WO {{wo.wo_code}}</div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Kho xuất *</span><select class="mi" id="srFrom">
+        {% for w in sr.warehouses %}<option value="{{w.id}}" {{'selected' if w.id==sr.default_from}}>{{w.name}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">Kho nhận (kho KTV)</span><select class="mi" id="srTo"><option value="">— Chưa có —</option>
+        {% for w in sr.warehouses %}<option value="{{w.id}}" {{'selected' if w.id==sr.default_to}}>{{w.name}}</option>{% endfor %}</select></div>
+    </div>
+    <div style="font-size:12px;font-weight:600;margin:6px 0">Vật tư / thiết bị theo chủng loại</div>
+    <div id="srLines"></div>
+    <button class="btn btn-ghost btn-sm" onclick="srAdd()">+ Thêm dòng</button>
+    <div class="mf" style="margin-top:8px"><span class="ml">Ghi chú</span><input class="mi" id="srNote" placeholder="VD: cần trước 8h sáng mai"></div>
+    <div style="font-size:11px;color:var(--muted)">Thiết bị chỉ cần chọn loại và số lượng — thủ kho chọn serial khi xuất. Cáp nhập số mét.</div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mStockReq')">Hủy</button><button class="btn btn-primary" onclick="srSave()">Gửi yêu cầu cho kho</button></div>
+  </div>
+</div>
+<script>
+const SR_PRODUCTS={{ sr.products|tojson }};
+function srAdd(){
+  const box=document.getElementById('srLines');const d=document.createElement('div');d.className='form-row sr-line';d.style.alignItems='flex-end';
+  d.innerHTML='<div class="mf" style="flex:3"><select class="mi sr-p"><option value="">— Chọn vật tư / thiết bị —</option>'+
+    SR_PRODUCTS.map(p=>`<option value="${p.id}" data-u="${p.uom||''}">${p.code} — ${p.name} (${p.uom||''})</option>`).join('')+'</select></div>'+
+    '<div class="mf" style="flex:1"><input class="mi sr-q" inputmode="decimal" placeholder="Số lượng"></div>'+
+    '<button class="btn btn-ghost btn-sm" style="color:var(--red);margin-bottom:10px" onclick="this.parentNode.remove()">✕</button>';
+  box.appendChild(d);
+  if(window.initSearchableSelects) try{initSearchableSelects(d)}catch(e){}
+}
+function srOpen(){document.getElementById('srLines').innerHTML='';srAdd();srAdd();showM('mStockReq')}
+async function srSave(){
+  const lines=[...document.querySelectorAll('#srLines .sr-line')].map(r=>({product_id:r.querySelector('select.sr-p').value,quantity:r.querySelector('.sr-q').value})).filter(l=>l.product_id);
+  const r=await api('/wms/api/workorders/{{wo.id}}/stock-requests',{from_warehouse_id:document.getElementById('srFrom').value,
+    to_warehouse_id:document.getElementById('srTo').value,note:document.getElementById('srNote').value,lines});
+  if(!r.ok){toast(r.error||'Lỗi','err');return} toast('Đã gửi yêu cầu '+r.req_no+' cho kho','ok'); setTimeout(()=>location.reload(),700)}
+async function srSkip(){const r=await api('/wms/api/workorders/{{wo.id}}/stock-requests',{skip:true});if(!r.ok){toast(r.error||'Lỗi','err');return} location.reload()}
+async function srCancel(id){if(!confirm('Hủy yêu cầu xuất kho này?'))return;const r=await api('/wms/api/stock-requests/'+id+'/status',{action:'cancel'});if(!r.ok){toast(r.error||'Lỗi','err');return} location.reload()}
+</script>
+{% endif %}

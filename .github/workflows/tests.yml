@@ -1,0 +1,47 @@
+# Bộ test tự động (tests/) — chạy cho mọi PR và mỗi lần merge vào main.
+# Dựng MariaDB tạm, cài thư viện, chạy pytest. Đỏ thì KHÔNG merge.
+name: Kiểm thử
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['mobile/**', 'customer-app/**', 'docs/**']
+  pull_request:
+    paths-ignore: ['mobile/**', 'customer-app/**', 'docs/**']
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      WMS_TEST_DB_HOST: 127.0.0.1
+      WMS_TEST_DB_USER: root
+      WMS_TEST_DB_PASSWORD: root
+      TZ: Asia/Ho_Chi_Minh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Cài thư viện
+        run: pip install -r requirements-dev.txt
+      - name: Đường dẫn /opt/wms → mã nguồn (ứng dụng còn đọc template theo đường dẫn cố định)
+        run: sudo ln -sfn "$GITHUB_WORKSPACE" /opt/wms
+      - name: Chạy test
+        run: python -m pytest -ra

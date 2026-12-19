@@ -1,0 +1,14 @@
+flowchart TD
+  A([Sự cố: KH báo / giám sát]) --> B["Tạo ticket, chọn ưu tiên P1–P4<br/>hệ thống tính hạn SLA<br/><i>NOC / Điều phối</i>"]
+  B --> C["Phân công người xử lý"]
+  C --> D["Phản hồi KH trong hạn<br/>chẩn đoán, ghi nhật ký"]
+  D --> E{"Xử lý được từ xa?"}
+  E -- Không --> W["Tạo WO onsite (QT-03)"]
+  E -- Có --> F{"Kịp SLA?"}
+  W --> F
+  F -- Không --> G["Nâng mức ưu tiên (escalate)<br/>báo TNKT"]
+  G --> D
+  F -- Có --> H["Khắc phục, KH xác nhận"]
+  H --> I([Đóng ticket])
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class E,F dec;

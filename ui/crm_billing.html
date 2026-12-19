@@ -1,0 +1,230 @@
+{#- Cước & công nợ khách hàng (lwt/crm/billing.py) — include trong crm.html khi page == 'crm_billing'. -#}
+{% from "bill_macros.html" import money %}
+<div class="page-header">
+  <div class="page-title">🧾 Cước &amp; công nợ <span class="th-sub">kỳ cước hàng tháng · thanh toán · tồn thu</span></div>
+  <div class="btn-group">
+    {% if can_bill_edit %}
+    <button class="btn btn-ghost" onclick="showM('mBillSet')">⚙ Cài đặt</button>
+    <button class="btn btn-ghost" onclick="billOpenAdj()">+ KM / điều chỉnh</button>
+    <button class="btn btn-primary" onclick="billOpenPay()">+ Thanh toán</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="sub-tabs">
+  <a class="{{'active' if btab=='charges'}}" href="?tab=charges&period={{period.strftime('%Y-%m')}}">Kỳ cước</a>
+  <a class="{{'active' if btab=='payments'}}" href="?tab=payments&period={{period.strftime('%Y-%m')}}">Thanh toán</a>
+  <a class="{{'active' if btab=='debt'}}" href="?tab=debt">Tồn thu &amp; gợi ý chặn {% if btab=='debt' and bill.suggest %}<span class="badge b-red">{{bill.suggest|length}}</span>{% endif %}</a>
+</div>
+
+{% if btab in ('charges','payments') %}
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+  <a class="btn btn-ghost btn-sm" href="?tab={{btab}}&period={{prev_period.strftime('%Y-%m')}}">‹</a>
+  <form method="get" style="display:flex;gap:6px;align-items:center"><input type="hidden" name="tab" value="{{btab}}">
+    <span style="font-weight:600">{{ 'Kỳ cước' if btab=='charges' else 'Tháng' }}</span>
+    <input class="mi" type="month" name="period" value="{{period.strftime('%Y-%m')}}" onchange="this.form.submit()" style="width:160px"></form>
+  <a class="btn btn-ghost btn-sm" href="?tab={{btab}}&period={{next_period.strftime('%Y-%m')}}">›</a>
+  <div style="flex:1"></div>
+  {% if btab=='charges' %}
+    {% set t = bill.totals or {} %}
+    <span class="badge b-blue">Tổng {{money(t.all)}} đ</span>
+    {% if t.draft %}<span class="badge b-amber">Nháp {{money(t.draft)}} đ</span>{% endif %}
+    {% if t.confirmed %}<span class="badge b-green">Đã xác nhận {{money(t.confirmed)}} đ</span>{% endif %}
+    <button class="btn btn-ghost btn-sm" onclick="location.href='/crm/api/billing/export?tab=charges&period={{period.strftime('%Y-%m')}}'">⬇ Excel</button>
+    {% if can_bill_edit %}
+    <button class="btn btn-warning btn-sm" onclick="billGen()">⟳ Lập kỳ cước {{period.strftime('%m/%Y')}}</button>
+    {% if t.draft %}<button class="btn btn-success btn-sm" onclick="billConfirm()">✓ Xác nhận tất cả nháp</button>{% endif %}
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+{% if btab == 'charges' %}
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Khách hàng</th><th>Số HĐ</th><th>Thuê bao</th><th>Loại</th><th>Số ngày</th><th style="text-align:right">Chưa VAT</th><th style="text-align:right">VAT</th><th style="text-align:right">Tổng</th><th>Ghi chú</th><th>Trạng thái</th>{% if can_bill_edit %}<th></th>{% endif %}</tr></thead>
+  <tbody>{% for r in bill.charges %}<tr>
+    <td style="font-size:12px"><a href="/crm/customers/{{r.customer_id}}#billing">{{r.customer_name}}</a><div class="sm">{{r.customer_code}}</div></td>
+    <td style="font-family:monospace;font-size:10.5px">{{r.contract_no or '—'}}</td>
+    <td style="font-size:11px">{% if r.subscriber_id %}<a href="/crm/subscribers/{{r.subscriber_id}}" style="font-family:monospace">{{r.sub_code}}</a><div class="sm">{{r.account or r.service_name or ''}}</div>{% else %}—{% endif %}</td>
+    <td style="font-size:11px">{{bill_kind.get(r.kind, r.kind)}}</td>
+    <td style="font-size:11px">{{ (r.days_used|string + '/' + r.days_in_month|string) if r.days_used else '' }}</td>
+    <td style="text-align:right;font-size:12px">{{money(r.amount)}}</td>
+    <td style="text-align:right;font-size:11px;color:var(--muted)">{{money(r.vat_amount)}}</td>
+    <td style="text-align:right;font-size:12px;font-weight:600">{{money(r.total)}}</td>
+    <td style="font-size:11px;max-width:220px">{{r.note or ''}}</td>
+    <td>{% if r.status=='confirmed' %}<span class="badge b-green">Đã xác nhận</span>{% else %}<span class="badge b-amber">Nháp</span>{% endif %}</td>
+    {% if can_bill_edit %}<td style="white-space:nowrap">{% if r.status=='draft' %}<button class="btn btn-ghost btn-xs" onclick="billEdit({{r.id}},{{r.amount|int}},{{r.vat_rate|float}},this.dataset.n)" data-n="{{r.note or ''}}">✏</button>{% endif %}
+      {% if r.status=='draft' or role in ('admin','director') %}<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="billDel({{r.id}})">🗑</button>{% endif %}</td>{% endif %}
+  </tr>{% else %}<tr><td colspan="11" class="empty">Chưa có cước kỳ {{period.strftime('%m/%Y')}}.{% if can_bill_edit %} Bấm <b>Lập kỳ cước</b> để tính từ cước tháng của các thuê bao.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="sm" style="margin-top:6px">Lập kỳ cước chỉ tính thuê bao <b>tính cước hàng tháng</b> đã <b>nghiệm thu / đấu nối</b> (ngày đấu nối = ngày nghiệm thu WO kỹ thuật). Tháng đấu nối / thanh lý tính theo ngày; tạm ngưng từ trước kỳ không tính; dịch vụ trả trước, thu một lần, miễn phí không lập cước tháng. Lập lại chỉ tính lại dòng <b>nháp</b>; chỉ cước <b>đã xác nhận</b> mới vào công nợ.</div>
+
+{% elif btab == 'payments' %}
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Ngày</th><th>Khách hàng</th><th>Số HĐ</th><th style="text-align:right">Số tiền</th><th>Hình thức</th><th>Số chứng từ</th><th>Ghi chú</th><th>Người nhập</th>{% if can_bill_edit %}<th></th>{% endif %}</tr></thead>
+  <tbody>{% for p in bill.payments %}<tr style="{{'opacity:.5;text-decoration:line-through' if p.voided}}">
+    <td style="font-size:12px;white-space:nowrap">{{p.pay_date.strftime('%d/%m/%Y')}}</td>
+    <td style="font-size:12px"><a href="/crm/customers/{{p.customer_id}}#billing">{{p.customer_name}}</a><div class="sm">{{p.customer_code}}</div></td>
+    <td style="font-family:monospace;font-size:10.5px">{{p.contract_no or 'Trả chung'}}</td>
+    <td style="text-align:right;font-weight:600">{{money(p.amount)}}</td>
+    <td style="font-size:11px">{{pay_method.get(p.method, p.method)}}</td>
+    <td style="font-family:monospace;font-size:11px">{{p.ref_no or ''}}</td>
+    <td style="font-size:11px">{{p.note or ''}}{% if p.voided %}<div style="color:var(--red)">Đã hủy: {{p.void_reason}}</div>{% endif %}</td>
+    <td style="font-size:11px">{{p.creator or ''}}</td>
+    {% if can_bill_edit %}<td>{% if not p.voided %}<button class="btn btn-ghost btn-xs" style="color:var(--red)" onclick="billVoid({{p.id}})">Hủy</button>{% endif %}</td>{% endif %}
+  </tr>{% else %}<tr><td colspan="9" class="empty">Chưa có thanh toán trong tháng {{period.strftime('%m/%Y')}}</td></tr>{% endfor %}</tbody>
+</table></div>
+
+{% else %}
+<div class="table-wrap" style="padding:10px 14px;margin-bottom:12px">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <div class="table-header" style="padding:0">⛔ Gợi ý chặn <span class="th-sub">thuê bao nợ quá hạn ≥ {{bill_settings.bill_block_days}} ngày (hạn thanh toán: {{bill_settings.bill_due_days}} ngày sau kỳ cước)</span></div>
+    <div style="flex:1"></div>
+    {% if can_bill_edit and bill.suggest %}
+    <button class="btn btn-warning btn-sm" onclick="billBlock('block_1')">Chặn 1 chiều đã chọn</button>
+    <button class="btn btn-danger btn-sm" onclick="billBlock('block_2')">Chặn 2 chiều đã chọn</button>{% endif %}
+  </div>
+  <div style="overflow-x:auto;width:0;min-width:100%;margin-top:8px"><table>
+    <thead><tr>{% if can_bill_edit %}<th style="width:28px"><input type="checkbox" onchange="document.querySelectorAll('.bsel').forEach(x=>x.checked=this.checked)"></th>{% endif %}<th>Thuê bao</th><th>Khách hàng</th><th>Dịch vụ</th><th style="text-align:right">Còn nợ</th><th>Quá hạn</th><th>Trạng thái</th></tr></thead>
+    <tbody>{% for s in bill.suggest %}<tr>
+      {% if can_bill_edit %}<td><input type="checkbox" class="bsel" value="{{s.id}}"></td>{% endif %}
+      <td><a href="/crm/subscribers/{{s.id}}" style="font-family:monospace">{{s.sub_code}}</a><div class="sm">{{s.account or ''}}</div></td>
+      <td style="font-size:12px"><a href="/crm/customers/{{s.customer_id}}#billing">{{s.customer_name}}</a></td>
+      <td style="font-size:12px">{{s.service_name or '—'}}</td>
+      <td style="text-align:right;font-weight:600;color:var(--red)">{{money(s.remaining)}}</td>
+      <td><span class="badge b-red">{{s.max_overdue}} ngày</span></td>
+      <td>{% set lb = sub_status.get(s.status, (s.status,'gray')) %}<span class="badge b-{{lb[1]}}">{{lb[0]}}</span></td>
+    </tr>{% else %}<tr><td colspan="7" class="empty">Không có thuê bao nào nợ quá hạn {{bill_settings.bill_block_days}} ngày</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+<div style="display:flex;align-items:center;margin-bottom:6px"><div class="table-header" style="padding:0;flex:1">💰 Tồn thu theo hợp đồng</div>
+  <button class="btn btn-ghost btn-sm" onclick="location.href='/crm/api/billing/export?tab=debt'">⬇ Excel</button></div>
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Khách hàng</th><th>Số HĐ</th><th style="text-align:right">Còn nợ</th><th style="text-align:right">Nợ quá hạn</th><th>Quá hạn lâu nhất</th><th>Nợ từ kỳ</th></tr></thead>
+  <tbody>{% for r in bill.debt %}<tr onclick="location.href='/crm/customers/{{r.customer_id}}#billing'" style="cursor:pointer">
+    <td style="font-size:12px">{{r.customer_name}}<div class="sm">{{r.customer_code}}</div></td>
+    <td style="font-family:monospace;font-size:11px">{{r.contract_no or '—'}}</td>
+    <td style="text-align:right;font-weight:600">{{money(r.debt)}}</td>
+    <td style="text-align:right;color:{{'var(--red)' if r.overdue else 'inherit'}}">{{money(r.overdue)}}</td>
+    <td>{% if r.max_overdue %}<span class="badge b-{{'red' if r.max_overdue >= bill_settings.bill_block_days else 'amber'}}">{{r.max_overdue}} ngày</span>{% else %}<span class="badge b-green">Trong hạn</span>{% endif %}</td>
+    <td style="font-family:monospace;font-size:11px">{{r.oldest.strftime('%m/%Y') if r.oldest}}</td>
+  </tr>{% else %}<tr><td colspan="6" class="empty">Không có khách hàng nào còn nợ cước</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+{% if can_bill_edit %}
+<div class="modal-overlay" id="mBillPay">
+  <div class="modal">
+    <div class="modal-title">+ Ghi nhận thanh toán</div>
+    <div class="mf"><span class="ml">Khách hàng *</span><input class="mi" id="bpCustQ" placeholder="Gõ tên / mã khách hàng…" oninput="billFindCust(this.value,'bp')" autocomplete="off"><input type="hidden" id="bpCust"><div id="bpCustList"></div></div>
+    <div id="bpBal" class="sm" style="margin:-4px 0 6px"></div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Hợp đồng</span><select class="mi" id="bpCt"><option value="">Trả chung (trừ vào cước cũ nhất)</option></select></div>
+      <div class="mf"><span class="ml">Ngày thanh toán *</span><input class="mi" type="date" id="bpDate" value="{{now.isoformat()}}"></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Số tiền (đ) *</span><input class="mi" id="bpAmt" inputmode="numeric" oninput="billFmt(this)"></div>
+      <div class="mf"><span class="ml">Hình thức</span><select class="mi" id="bpMethod">{% for k, v in pay_method.items() %}<option value="{{k}}">{{v}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">Số chứng từ / UNC</span><input class="mi" id="bpRef"></div>
+    </div>
+    <div class="mf"><span class="ml">Ghi chú</span><input class="mi" id="bpNote" placeholder="VD: Thanh toán cước T10/2026"></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mBillPay')">Hủy</button><button class="btn btn-primary" onclick="billPay()">💾 Lưu</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="mBillAdj">
+  <div class="modal">
+    <div class="modal-title">+ Khuyến mại / điều chỉnh / phí một lần</div>
+    <div class="mf"><span class="ml">Khách hàng *</span><input class="mi" id="baCustQ" placeholder="Gõ tên / mã khách hàng…" oninput="billFindCust(this.value,'ba')" autocomplete="off"><input type="hidden" id="baCust"><div id="baCustList"></div></div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Thuê bao</span><select class="mi" id="baSub"><option value="">— Theo hợp đồng —</option></select></div>
+      <div class="mf"><span class="ml">Hợp đồng</span><select class="mi" id="baCt"><option value="">— Không —</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Loại *</span><select class="mi" id="baKind"><option value="promo">Khuyến mại (giảm)</option><option value="adjust">Điều chỉnh (+ tăng / − giảm)</option><option value="one_time">Phí một lần (lắp đặt, thiết bị…)</option></select></div>
+      <div class="mf"><span class="ml">Kỳ cước *</span><input class="mi" type="month" id="baPeriod" value="{{period.strftime('%Y-%m')}}"></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Số tiền chưa VAT (đ) *</span><input class="mi" id="baAmt" placeholder="Điều chỉnh giảm thì nhập số âm"></div>
+      <div class="mf"><span class="ml">VAT %</span><input class="mi" id="baVat" value="10"></div>
+    </div>
+    <div class="mf"><span class="ml">Nội dung / lý do *</span><input class="mi" id="baNote" placeholder="VD: Giảm 1 tháng cước do mất kết nối 3 ngày"></div>
+    <div class="sm">Ghi vào công nợ ngay (không cần xác nhận). Khuyến mại luôn là số giảm.</div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mBillAdj')">Hủy</button><button class="btn btn-primary" onclick="billAdj()">💾 Lưu</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="mBillSet">
+  <div class="modal">
+    <div class="modal-title">⚙ Cài đặt công nợ cước</div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Hạn thanh toán (ngày sau khi hết kỳ cước)</span><input class="mi" id="bsDue" type="number" min="1" max="90" value="{{bill_settings.bill_due_days}}"></div>
+      <div class="mf"><span class="ml">Gợi ý chặn khi quá hạn từ (ngày)</span><input class="mi" id="bsBlock" type="number" min="1" max="365" value="{{bill_settings.bill_block_days}}"></div>
+    </div>
+    <div class="sm">VD hạn 15 ngày: cước tháng 10 hạn trả hết ngày 15/11. Quá hạn 30 ngày → thuê bao vào danh sách gợi ý chặn ở tab Tồn thu.</div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mBillSet')">Hủy</button><button class="btn btn-primary" onclick="billSaveSet()">💾 Lưu</button></div>
+  </div>
+</div>
+<script>
+const BILL_PERIOD='{{period.strftime('%Y-%m')}}';
+function billNum(v){return parseInt(String(v||'').replace(/[^\d-]/g,''))||0}
+function billFmt(el){const n=billNum(el.value);el.value=n?n.toLocaleString('vi-VN'):''}
+let _bT;
+function billFindCust(q,pf){clearTimeout(_bT);_bT=setTimeout(async()=>{
+  const box=document.getElementById(pf+'CustList'); if(q.trim().length<2){box.innerHTML='';return}
+  const rows=(await fetch('/crm/api/customers/search?q='+encodeURIComponent(q)).then(r=>r.json()).catch(()=>[])).slice(0,10);
+  box.innerHTML=rows.map(c=>`<div style="padding:6px 10px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin:2px 0" data-id="${c.id}" data-n="${(c.name||'').replace(/"/g,'&quot;')}" onclick="billPick('${pf}',this)">${c.code||''} — ${c.name}</div>`).join('')||'<div class="sm">Không tìm thấy</div>';
+},250)}
+async function billPick(pf,el,keep){
+  const id=el.dataset.id; document.getElementById(pf+'Cust').value=id; document.getElementById(pf+'CustQ').value=el.dataset.n;
+  document.getElementById(pf+'CustList').innerHTML='';
+  const r=await fetch('/crm/api/billing/customer-refs?customer_id='+id).then(r=>r.json());
+  const ct=document.getElementById(pf+'Ct'); const first=ct.options[0].outerHTML;
+  ct.innerHTML=first+(r.contracts||[]).map(c=>`<option value="${c.id}">${c.contract_no}</option>`).join('');
+  if(pf==='ba'){const sb=document.getElementById('baSub');sb.innerHTML=sb.options[0].outerHTML+(r.subscribers||[]).map(s=>`<option value="${s.id}" data-ct="${s.contract_id||''}">${s.sub_code} · ${s.account||s.service_name||''}</option>`).join('');
+    sb.onchange=()=>{const o=sb.selectedOptions[0];if(o&&o.dataset.ct)ct.value=o.dataset.ct}}
+  if(pf==='bp')document.getElementById('bpBal').textContent='Đang nợ: '+(r.balance||0).toLocaleString('vi-VN')+' đ';
+}
+function billOpenPay(){showM('mBillPay')}
+function billOpenAdj(){showM('mBillAdj')}
+async function billPay(){
+  const r=await api('/crm/api/billing/payments',{customer_id:document.getElementById('bpCust').value,contract_id:document.getElementById('bpCt').value,
+    pay_date:document.getElementById('bpDate').value,amount:billNum(document.getElementById('bpAmt').value),method:document.getElementById('bpMethod').value,
+    ref_no:document.getElementById('bpRef').value,note:document.getElementById('bpNote').value});
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã ghi nhận thanh toán','ok'); setTimeout(()=>location.reload(),500)}
+async function billAdj(){
+  const r=await api('/crm/api/billing/adjust',{customer_id:document.getElementById('baCust').value,contract_id:document.getElementById('baCt').value,
+    subscriber_id:document.getElementById('baSub').value,kind:document.getElementById('baKind').value,period:document.getElementById('baPeriod').value,
+    amount:document.getElementById('baAmt').value.replace(/[^\d-]/g,''),vat_rate:document.getElementById('baVat').value,note:document.getElementById('baNote').value});
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã lưu','ok'); setTimeout(()=>location.reload(),500)}
+async function billGen(){
+  const r=await api('/crm/api/billing/generate',{period:BILL_PERIOD});
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã lập '+r.created+' dòng cước nháp','ok'); setTimeout(()=>location.reload(),600)}
+async function billConfirm(){
+  const r=await api('/crm/api/billing/confirm',{period:BILL_PERIOD});
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã xác nhận '+r.confirmed+' dòng','ok'); setTimeout(()=>location.reload(),600)}
+async function billEdit(id,amt,vat,note){
+  const a=prompt('Cước chưa VAT (đ):',amt); if(a===null)return;
+  const n=prompt('Ghi chú:',note||''); if(n===null)return;
+  const r=await api('/crm/api/billing/charges/'+id,{amount:billNum(a),vat_rate:vat,note:n},'PUT');
+  if(!r.ok){toast(r.error||'Lỗi');return} location.reload()}
+async function billDel(id){
+  if(!confirm('Xóa dòng cước này?'))return;
+  const r=await api('/crm/api/billing/charges/'+id,{},'DELETE'); if(!r.ok){toast(r.error||'Lỗi');return} location.reload()}
+async function billVoid(id){
+  const reason=prompt('Lý do hủy thanh toán:'); if(!reason)return;
+  const r=await api('/crm/api/billing/payments/'+id+'/void',{reason}); if(!r.ok){toast(r.error||'Lỗi');return} location.reload()}
+async function billSaveSet(){
+  const r=await api('/crm/api/billing/settings',{bill_due_days:document.getElementById('bsDue').value,bill_block_days:document.getElementById('bsBlock').value});
+  if(!r.ok){toast(r.error||'Lỗi');return} location.reload()}
+async function billBlock(action){
+  const ids=[...document.querySelectorAll('.bsel:checked')].map(x=>x.value); if(!ids.length){toast('Chọn thuê bao');return}
+  if(!confirm('Chặn '+ids.length+' thuê bao? Hệ thống ghi lý do "Nợ cước quá hạn" vào lịch sử thuê bao.'))return;
+  const r=await api('/crm/api/billing/block-suggested',{ids,action});
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã chặn '+r.blocked+' thuê bao'+(r.errors.length?' · '+r.errors.join('; '):''),'ok'); setTimeout(()=>location.reload(),900)}
+</script>
+{% endif %}
+<style>
+.sub-tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:10px;flex-wrap:wrap}
+.sub-tabs a{padding:8px 12px;font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid transparent;text-decoration:none}
+.sub-tabs a.active{color:var(--accent);border-bottom-color:var(--accent)}
+.sm{font-size:11px;color:var(--muted)}
+</style>

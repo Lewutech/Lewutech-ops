@@ -1,0 +1,11 @@
+flowchart TD
+  A([Thiết lập một lần: tài khoản, mã kho,<br/>ghép mã, phương pháp giá, tồn đầu kỳ]) --> B["Hằng tuần: xuất Mua hàng,<br/>Xuất kho, Chuyển kho → nhập MISA"]
+  B --> C["Sau kiểm kê tháng: xuất<br/>Điều chỉnh kiểm kê → nhập MISA"]
+  C --> D["MISA: Tính giá xuất kho tháng"]
+  D --> E{"Đối chiếu NXT giá trị<br/>WMS ↔ MISA khớp?"}
+  E -- Không --> F["Tìm nguyên nhân: chứng từ thiếu,<br/>mã chưa ghép, tồn đầu kỳ"]
+  F --> B
+  E -- Có --> G["Báo cáo lợi nhuận gộp<br/>trình BGĐ"]
+  G --> H([Khóa sổ tháng])
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class E dec;

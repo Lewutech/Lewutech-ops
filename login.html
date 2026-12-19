@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+{#- Trang đăng nhập nội bộ. Nội dung, màu, logo cấu hình ở Cấu hình chung › Giao diện (lwt/system/branding.py). -#}
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ ui.form_title }} · {{ brand.company_short or 'LewuTech' }}</title>
+<meta name="theme-color" content="{{ ui.color }}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--accent:{{ ui.color }};--accent-d:{{ ui.color_d }};--ring:{{ ui.color_ring }};--btn-text:{{ ui.btn_text }};
+  --logo-h:{{ ui.logo_size }}px;--pt:{{ ui.panel_text }};--pm:{{ ui.panel_muted }};--pl:{{ ui.panel_line }};
+  --text:#101828;--text2:#344054;--muted:#667085;--border:#D0D5DD;--bg:#FFFFFF}
+html,body{height:100%}
+body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:var(--text);background:var(--bg);
+  -webkit-font-smoothing:antialiased;display:grid;grid-template-columns:minmax(380px,44%) 1fr;min-height:100vh}
+.brand{background:{{ ui.panel_bg }};color:var(--pt);padding:48px 56px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.brand::after{content:'';position:absolute;right:-180px;bottom:-180px;width:460px;height:460px;border-radius:50%;
+  border:1px solid var(--pl);box-shadow:0 0 0 70px rgba(255,255,255,.03),0 0 0 140px rgba(255,255,255,.02)}
+.brand-top{display:flex;align-items:center;position:relative;z-index:1;min-height:40px}
+.brand-top.center{justify-content:center}
+/* Logo: kích thước / vị trí cấu hình ở Cấu hình chung › Giao diện */
+.lg{display:flex;align-items:center;gap:14px;min-width:0}
+.lg img{height:var(--logo-h);max-width:min(100%,calc(var(--logo-h) * 6));object-fit:contain;display:block}
+.lg img.plate{background:#fff;padding:calc(var(--logo-h) * .12) calc(var(--logo-h) * .2);border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12);box-sizing:content-box}
+.mark{width:var(--logo-h);height:var(--logo-h);border-radius:12px;background:rgba(255,255,255,.16);border:1px solid var(--pl);color:var(--pt);
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--logo-h) * .36);letter-spacing:.02em;flex-shrink:0}
+.lg .nm{font-weight:700;font-size:calc(min(var(--logo-h),64px) * .4 + 6px);letter-spacing:.01em;color:var(--pt);line-height:1.2}
+.brand-mid .lg{margin-bottom:28px}
+.brand-mid.center{text-align:center;margin-left:auto;margin-right:auto}
+.brand-mid.center .lg{justify-content:center}
+.brand-mid.center .feat{display:inline-grid;text-align:left}
+.form .lg{margin-bottom:28px}
+.form .lg .nm{color:var(--text)}
+.form .mark{background:var(--accent);color:var(--btn-text);border:0}
+.m-only{display:none}
+.brand-mid{margin-top:auto;margin-bottom:auto;padding:48px 0;max-width:460px;position:relative;z-index:1}
+.brand-mid h1{font-size:32px;line-height:1.22;font-weight:700;letter-spacing:-.02em;color:var(--pt)}
+.brand-mid p{margin-top:14px;font-size:15.5px;line-height:1.6;color:var(--pm)}
+.feat{list-style:none;margin-top:34px;display:grid;gap:18px}
+.feat li{display:flex;gap:14px;align-items:flex-start}
+.feat .ic{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.12);border:1px solid var(--pl);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--pt)}
+.feat b{display:block;font-size:14.5px;font-weight:600;color:var(--pt)}
+.feat span{font-size:13px;color:var(--pm);line-height:1.5}
+.brand-foot{font-size:12px;color:var(--pm);position:relative;z-index:1}
+.brand-foot a{color:var(--pt);text-decoration:none;opacity:.85}.brand-foot a:hover{opacity:1;text-decoration:underline}
+.panel{display:flex;align-items:center;justify-content:center;padding:40px 24px}
+.form{width:100%;max-width:380px}
+.form h2{font-size:26px;font-weight:700;letter-spacing:-.015em}
+.form .sub{margin-top:6px;font-size:14px;color:var(--muted);line-height:1.5}
+.field{margin-top:20px}
+.field label{display:block;font-size:13px;font-weight:500;color:var(--text2);margin-bottom:6px}
+.inp{position:relative}
+.inp svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#98A2B3;pointer-events:none}
+.inp input{width:100%;height:46px;padding:0 42px 0 40px;font:inherit;font-size:15px;color:var(--text);background:#fff;
+  border:1px solid var(--border);border-radius:10px;outline:none;transition:border-color .12s,box-shadow .12s;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.inp input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+.inp input::placeholder{color:#98A2B3}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;background:none;border-radius:6px;
+  color:#667085;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.eye:hover{background:#F2F4F7}
+.eye svg{position:static;transform:none;color:inherit}
+.btn{margin-top:24px;width:100%;height:46px;border:0;border-radius:10px;background:var(--accent);color:var(--btn-text);font:inherit;font-size:15px;font-weight:600;
+  cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.08);transition:background .12s}
+.btn:hover{background:var(--accent-d)}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 4px var(--ring)}
+.error-box{display:flex;align-items:center;gap:10px;margin-top:20px;padding:10px 12px;border-radius:10px;
+  background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;font-size:13.5px}
+.error-box svg{flex-shrink:0}
+.note{margin-top:28px;padding-top:20px;border-top:1px solid #EAECF0;font-size:12.5px;color:var(--muted);line-height:1.6}
+.m-brand{display:none}
+@media (max-width:860px){
+  body{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .brand{padding:20px}
+  .brand-mid,.brand-foot,.brand::after{display:none}
+  .lg img{height:min(var(--logo-h),40px)}
+  .mark{width:40px;height:40px;font-size:15px}
+  .m-only{display:flex}
+  body.logo-form .brand{display:none}
+  .panel{align-items:flex-start;padding-top:32px}
+}
+</style>
+</head>
+{%- macro logo(on_white=False, cls='') -%}
+<div class="lg {{ cls }}">
+  {%- if brand.logo_url and on_white %}<img src="{{ brand.logo_url }}" alt="{{ brand.company_short }}">
+  {%- elif brand.logo_url and brand.logo_mode == 'plate' %}<img class="plate" src="{{ brand.logo_url }}" alt="{{ brand.company_short }}">
+  {%- elif brand.logo_on_color_url %}<img src="{{ brand.logo_on_color_url }}" alt="{{ brand.company_short }}">
+  {%- else %}<div class="mark">{{ brand.initials or 'LW' }}</div>{% endif %}
+  {%- if ui.logo_name or not brand.logo_url %}<div class="nm">{{ brand.company_short or 'LewuTech' }}</div>{% endif %}
+</div>
+{%- endmacro -%}
+{%- set pos = ui.logo_pos -%}
+<body class="logo-{{ pos }}">
+<aside class="brand">
+  <div class="brand-top{{ ' center' if pos == 'top-center' }}">
+    {%- if pos in ('top-left', 'top-center') %}{{ logo() }}{% elif pos != 'form' %}{{ logo(cls='m-only') }}{% endif %}
+  </div>
+  <div class="brand-mid{{ ' center' if pos == 'middle-center' }}">
+    {% if pos in ('middle', 'middle-center') %}{{ logo() }}{% endif %}
+    <h1>{{ ui.title }}</h1>
+    {% if ui.subtitle %}<p>{{ ui.subtitle }}</p>{% endif %}
+    {% if ui.features %}<ul class="feat">
+      {% for f in ui.features %}<li><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{% for d in f.paths %}<path d="{{ d }}"/>{% endfor %}</svg></div>
+        <div><b>{{ f.title }}</b>{% if f.desc %}<span>{{ f.desc }}</span>{% endif %}</div></li>{% endfor %}
+    </ul>{% endif %}
+  </div>
+  <div class="brand-foot">{{ ui.footer }}{% if ui.website and '{website}' not in ui.footer %} · <a href="{{ ui.website }}" target="_blank" rel="noopener">{{ ui.website|replace('https://','')|replace('http://','')|trim('/') }}</a>{% endif %}</div>
+</aside>
+<main class="panel">
+  <form class="form" method="POST" autocomplete="on" action="/wms/login">
+    {% if pos == 'form' %}{{ logo(on_white=True) }}{% endif %}
+    <h2>{{ ui.form_title }}</h2>
+    {% if ui.form_sub %}<div class="sub">{{ ui.form_sub }}</div>{% endif %}
+    {% if error %}<div class="error-box" role="alert">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+      <span>{{ error }}</span>
+    </div>{% endif %}
+    <div class="field">
+      <label for="u">Tên đăng nhập</label>
+      <div class="inp">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <input id="u" type="text" name="username" placeholder="Nhập tên đăng nhập" autofocus required autocomplete="username">
+      </div>
+    </div>
+    <div class="field">
+      <label for="p">Mật khẩu</label>
+      <div class="inp">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <input id="p" type="password" name="password" placeholder="Nhập mật khẩu" required autocomplete="current-password">
+        <button type="button" class="eye" aria-label="Hiện mật khẩu" title="Hiện / ẩn mật khẩu"
+          onclick="var i=document.getElementById('p');i.type=i.type==='password'?'text':'password'">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="btn" type="submit">{{ ui.form_title }}</button>
+    {% if ui.note %}<div class="note">{{ ui.note }}</div>{% endif %}
+  </form>
+</main>
+</body>
+</html>

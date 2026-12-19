@@ -1,0 +1,38 @@
+# Ẩn toàn bộ các file backup có đuôi .bak và dấu chấm động
+*.bak.*
+*.bak
+
+# Ẩn các file hotfix tạm thời
+hotfix*.py
+
+# Ẩn các thư mục và file hệ thống khác nếu không cần thiết
+__pycache__/
+blueprints/
+helpers.py
+/nav.html
+/templates/nav.html
+/schema.sql
+static/
+templates/
+
+# Khoa bi mat Firebase (service account) - KHONG commit
+firebase-service-account*.json
+*firebase-adminsdk*.json
+backup_before_tz_*.sql
+backup_*.sql
+
+# Sao luu (backup_mgr) va khoa Google Drive - KHONG commit
+/backups/
+gdrive-service-account*.json
+
+# Tep khach hang / nhan vien tai len (portal, APK app khach hang...) - du lieu, KHONG commit
+/uploads/
+
+# Apple signing materials and generated iOS builds - never commit
+*.p12
+*.mobileprovision
+AuthKey_*.p8
+GoogleService-Info.plist
+/mobile/ios/
+/customer-app/ios/
+*.ipa

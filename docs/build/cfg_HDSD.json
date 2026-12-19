@@ -1,0 +1,45 @@
+{
+ "baseDir": "..",
+ "maxImgH": 520,
+ "parts": [
+  {
+   "file": "../huong-dan-su-dung.md"
+  }
+ ],
+ "meta": {
+  "version": "2.0",
+  "date": "18/12/2026",
+  "effective": "18/12/2026",
+  "month": "12",
+  "year": "2026",
+  "scope": "Nội bộ Công ty TNHH LewuTech",
+  "owner": "Bộ phận Quản trị hệ thống",
+  "code": "LWT-HD-01",
+  "docType": "TÀI LIỆU HƯỚNG DẪN SỬ DỤNG",
+  "title": "HỆ THỐNG QUẢN TRỊ VẬN HÀNH LEWUTECH OPS",
+  "subtitle": "Kinh doanh · Thuê bao & cước · Kỹ thuật · Chăm sóc khách hàng · Kho vật tư · Mua hàng · Kế toán · Ứng dụng di động",
+  "short": "Hướng dẫn sử dụng LewuTech Ops",
+  "revisions": [
+   [
+    "1.0",
+    "17/11/2026",
+    "Ban hành lần đầu",
+    ""
+   ],
+   [
+    "2.0",
+    "18/12/2026",
+    "Cập nhật 12/2026: sắp xếp lại chương mục; thêm Trao đổi nội bộ, Thuê bao & cước (tra cứu, phân quyền), nghiệm thu chọn serial, WO kinh doanh khai thuê bao + thiết bị, Dashboard kinh doanh & chỉ tiêu KPI, giá trị hợp đồng, thông báo đẩy",
+    ""
+   ]
+  ],
+  "distribution": [
+   "Ban Giám đốc",
+   "Phòng Kinh doanh",
+   "Phòng Kỹ thuật",
+   "Bộ phận Kho",
+   "Phòng Kế toán",
+   "Bộ phận Quản trị hệ thống (bản gốc)"
+  ]
+ }
+}

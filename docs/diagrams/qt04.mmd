@@ -1,0 +1,14 @@
+flowchart TD
+  A([Thiết bị cần xử lý tại KH]) --> B{"Trường hợp"}
+  B -- Thanh lý HĐ --> C["Phiếu thu hồi (REC)<br/>quét serial, nhập kho"]
+  B -- Lỗi, cần thay ngay --> D["Thay thiết bị cho thuê bao<br/>REC thiết bị cũ + OUT thiết bị mới"]
+  B -- Lỗi, chờ sửa --> E["Thu hồi về kho"]
+  C --> F{"Kiểm tra kỹ thuật"}
+  D --> F
+  E --> F
+  F -- Dùng lại được --> G["Tồn kho, tái sử dụng"]
+  F -- Còn bảo hành --> H["Phiếu RMA → gửi NCC/hãng"]
+  F -- Hỏng --> I["Thanh lý (BGĐ duyệt)"]
+  H --> J["Sửa xong / thay thế → nhập lại kho"]
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class B,F dec;

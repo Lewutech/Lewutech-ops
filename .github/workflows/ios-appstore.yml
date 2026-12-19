@@ -1,0 +1,246 @@
+name: Build iOS - App Store Connect
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Ứng dụng cần build iOS
+        required: true
+        type: choice
+        options:
+          - both
+          - staff
+          - customer
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-appstore-${{ github.ref }}-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Select app(s)
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - name: Create build matrix
+        id: set-matrix
+        env:
+          APP_CHOICE: ${{ inputs.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAFF='{"app":"staff","label":"LewuTech nhân viên","directory":"mobile","bundle_id":"vn.lewutech.ops","profile_secret":"IOS_STAFF_PROVISIONING_PROFILE_BASE64","firebase_secret":"STAFF_GOOGLE_SERVICE_INFO_PLIST_BASE64","server_variable":"MOBILE_SERVER_URL"}'
+          CUSTOMER='{"app":"customer","label":"LewuTech CSKH","directory":"customer-app","bundle_id":"vn.lewutech.cskh","profile_secret":"IOS_CUSTOMER_PROVISIONING_PROFILE_BASE64","firebase_secret":"CUSTOMER_GOOGLE_SERVICE_INFO_PLIST_BASE64","server_variable":"CUSTOMER_SERVER_URL"}'
+          case "$APP_CHOICE" in
+            staff) APPS="[$STAFF]" ;;
+            customer) APPS="[$CUSTOMER]" ;;
+            both) APPS="[$STAFF,$CUSTOMER]" ;;
+            *) echo "::error::Unknown app choice: $APP_CHOICE"; exit 1 ;;
+          esac
+          MATRIX=$(jq -cn --argjson apps "$APPS" '{include:$apps}')
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  build-ios:
+    needs: prepare
+    name: iOS - ${{ matrix.label }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets[matrix.profile_secret] }}
+      IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets[matrix.firebase_secret] }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      APP_SERVER_URL: ${{ vars[matrix.server_variable] }}
+      BUILD_NUMBER: ${{ github.run_id }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+
+      - name: Check Apple signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in IOS_TEAM_ID IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 IOS_DISTRIBUTION_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required GitHub Secret for ${name}. See docs/IOS-GITHUB-ACTIONS.md"
+              exit 1
+            fi
+          done
+
+      - name: Install JavaScript dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm ci
+
+      - name: TypeScript check
+        working-directory: ${{ matrix.directory }}
+        run: npx tsc --noEmit
+
+      - name: Prepare app configuration
+        working-directory: ${{ matrix.directory }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq --arg build "$BUILD_NUMBER" \
+             --arg server "$APP_SERVER_URL" \
+             '.expo.ios.buildNumber=$build
+              | if $server != "" then .expo.extra.defaultServerUrl=$server else . end' \
+             app.json > app.json.tmp
+          mv app.json.tmp app.json
+
+          if [[ -n "${IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]]; then
+            python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          value = os.environ['IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64']
+          Path('GoogleService-Info.plist').write_bytes(base64.b64decode(value))
+          PY
+          fi
+
+      - name: Configure signing certificate and provisioning profile
+        id: signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/ios-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          CERT_PATH="$RUNNER_TEMP/distribution.p12"
+          PROFILE_PATH="$RUNNER_TEMP/app.mobileprovision"
+
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          Path(os.environ['RUNNER_TEMP'] + '/distribution.p12').write_bytes(
+              base64.b64decode(os.environ['IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64']))
+          Path(os.environ['RUNNER_TEMP'] + '/app.mobileprovision').write_bytes(
+              base64.b64decode(os.environ['IOS_PROVISIONING_PROFILE_BASE64']))
+          PY
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_DISTRIBUTION_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security default-keychain -d user -s "$KEYCHAIN_PATH"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${{ matrix.bundle_id }}.mobileprovision"
+          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$RUNNER_TEMP/profile.plist")
+          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          if [[ "$PROFILE_APP_ID" != "$IOS_TEAM_ID.${{ matrix.bundle_id }}" ]]; then
+            echo "::error::Provisioning profile app identifier ($PROFILE_APP_ID) does not match $IOS_TEAM_ID.${{ matrix.bundle_id }}"
+            exit 1
+          fi
+          echo "profile_uuid=$PROFILE_UUID" >> "$GITHUB_OUTPUT"
+          echo "profile_name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Generate native iOS project
+        working-directory: ${{ matrix.directory }}
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Install CocoaPods
+        working-directory: ${{ matrix.directory }}/ios
+        run: pod install --repo-update
+
+      - name: Archive iOS application
+        working-directory: ${{ matrix.directory }}
+        env:
+          PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          if [[ -z "$WORKSPACE" ]]; then echo '::error::Xcode workspace not found'; exit 1; fi
+          SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | jq -r '.workspace.schemes[0]')
+          if [[ -z "$SCHEME" || "$SCHEME" == "null" ]]; then echo '::error::Xcode scheme not found'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/ios-archive"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/ios-derived-data" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY='Apple Distribution' \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            PRODUCT_BUNDLE_IDENTIFIER='${{ matrix.bundle_id }}' \
+            archive
+
+      - name: Export signed IPA
+        working-directory: ${{ matrix.directory }}
+        env:
+          PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>${IOS_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict>
+              <key>${{ matrix.bundle_id }}</key><string>${PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+            <key>stripSwiftSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/ios-export"
+          mkdir -p dist
+          cp "$RUNNER_TEMP/ios-export"/*.ipa "dist/LewuTech-${{ matrix.app }}-${BUILD_NUMBER}.ipa"
+
+      - name: Upload IPA to App Store Connect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          xcrun iTMSTransporter \
+            -m upload \
+            -assetFile "${{ matrix.directory }}/dist/LewuTech-${{ matrix.app }}-${BUILD_NUMBER}.ipa" \
+            -apiKey "$APP_STORE_CONNECT_KEY_ID" \
+            -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            -v informational
+
+      - name: Upload IPA as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LewuTech-${{ matrix.app }}-iOS-${{ github.run_number }}
+          path: ${{ matrix.directory }}/dist/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean signing materials
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/app.mobileprovision" "$HOME/.appstoreconnect/private_keys/AuthKey_"*.p8

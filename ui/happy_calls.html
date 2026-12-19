@@ -1,0 +1,36 @@
+{#- Danh sách happy call (lwt/tech/wo_flow.py) — include trong main.html khi page == 'happy_calls'. -#}
+<div class="page-header">
+  <div class="page-title">📞 Happy call <span>/ sau triển khai &amp; xử lý sự cố</span></div>
+</div>
+<div style="font-size:11px;color:var(--muted);margin:-8px 0 10px">WO triển khai và WO xử lý sự cố sau khi KTV nghiệm thu / hoàn tất sẽ vào đây. WO chỉ <b>đóng</b> khi happy call xong. KPI kỹ thuật tính tới lúc nghiệm thu / hoàn tất, không tính thời gian chờ gọi. KTV của WO không tự gọi được.</div>
+<div class="filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+  <a class="btn btn-ghost btn-sm{{' active' if hc_tab=='pending'}}" href="?tab=pending&kind={{hc_kind}}">Chờ gọi ({{hc_pending}})</a>
+  <a class="btn btn-ghost btn-sm{{' active' if hc_tab=='done'}}" href="?tab=done&kind={{hc_kind}}">Đã hoàn tất</a>
+  <div style="flex:1"></div>
+  <a class="btn btn-ghost btn-sm{{' active' if not hc_kind}}" href="?tab={{hc_tab}}">Tất cả</a>
+  <a class="btn btn-ghost btn-sm{{' active' if hc_kind=='deploy'}}" href="?tab={{hc_tab}}&kind=deploy">Triển khai</a>
+  <a class="btn btn-ghost btn-sm{{' active' if hc_kind=='incident'}}" href="?tab={{hc_tab}}&kind=incident">Xử lý sự cố</a>
+</div>
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>WO</th><th>Loại</th><th>Khách hàng</th><th>Điện thoại</th><th>KTV</th><th>Xong kỹ thuật</th>
+    {% if hc_tab=='pending' %}<th>Chờ</th><th>Đã gọi</th><th></th>{% else %}<th>Kết quả</th><th>Hài lòng</th><th>Người gọi</th>{% endif %}</tr></thead>
+  <tbody>{% for r in hc_rows %}{% set inc = r.ticket_id or r.svc_code=='suco' %}<tr>
+    <td><a href="/wms/workorders/{{r.id}}" style="font-family:monospace;font-weight:600">{{r.wo_code}}</a>
+      {% if r.ticket_no %}<div style="font-size:10px"><a href="/ticket/{{r.ticket_id}}">{{r.ticket_no}}</a></div>{% elif r.crm_wo_code %}<div style="font-size:10px;color:var(--muted)">{{r.crm_wo_code}}</div>{% endif %}</td>
+    <td><span class="badge {{'b-red' if inc else 'b-blue'}}">{{'Sự cố' if inc else 'Triển khai'}}</span><div style="font-size:10px;color:var(--muted)">{{r.crm_service or r.service_name}}</div></td>
+    <td style="font-size:12px">{{r.customer_name}}<div style="font-size:10px;color:var(--muted)">{{r.address or ''}}</div></td>
+    <td style="font-size:12px;white-space:nowrap">{% if r.customer_phone %}<a href="tel:{{r.customer_phone}}">{{r.customer_phone}}</a>{% else %}—{% endif %}</td>
+    <td style="font-size:11px">{{r.technician_name or '—'}}</td>
+    <td style="font-size:11px;white-space:nowrap">{{ (r.nghiem_thu_at or r.completed_at).strftime('%d/%m/%Y %H:%M') if (r.nghiem_thu_at or r.completed_at) }}</td>
+    {% if hc_tab=='pending' %}
+    <td><span class="badge {{'b-red' if (r.wait_h or 0) >= 48 else 'b-amber' if (r.wait_h or 0) >= 24 else 'b-gray'}}">{{ ((r.wait_h or 0) // 24)|string + ' ngày' if (r.wait_h or 0) >= 24 else (r.wait_h or 0)|string + ' giờ' }}</span></td>
+    <td style="font-size:11px">{{r.attempts}} lần{% if r.failed %} <span style="color:var(--red)">({{r.failed}} không được)</span>{% endif %}</td>
+    <td>{% if r.technician_user_id != user_id and not is_readonly %}<button class="btn btn-primary btn-sm" onclick="hcOpen({{r.id}},'{{r.wo_code}}',{{r.failed or 0}},{{'true' if inc else 'false'}})">📞 Gọi</button>{% else %}<span style="font-size:10px;color:var(--muted)">KTV của WO</span>{% endif %}</td>
+    {% else %}
+    <td>{% if r.happy_call_result=='satisfied' %}<span class="badge b-green">Hài lòng</span>{% elif r.happy_call_result=='unsatisfied' %}<span class="badge b-red">Chưa hài lòng</span>{% else %}<span class="badge b-gray">Không liên hệ được</span>{% endif %}</td>
+    <td style="font-size:12px">{{ (r.satisfaction|string + '/5') if r.satisfaction else '—' }}</td>
+    <td style="font-size:11px">{{r.hc_by_name or '—'}}<div style="font-size:10px;color:var(--muted)">{{r.happy_call_at.strftime('%d/%m/%Y %H:%M') if r.happy_call_at}}</div></td>
+    {% endif %}
+  </tr>{% else %}<tr><td colspan="9" class="empty">{{'Không có WO nào chờ happy call' if hc_tab=='pending' else 'Chưa có'}}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "happy_call_modal.html" %}

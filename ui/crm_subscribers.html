@@ -1,0 +1,317 @@
+{#- Thuê bao khách hàng (lwt/crm/subscribers.py). Được include trong crm.html:
+    page == 'crm_subscribers' (danh sách) / 'crm_subscriber' (chi tiết, bố cục theo BCCS). -#}
+{% macro sub_badge(st) -%}
+{%- set lb = sub_status.get(st, (st, 'gray')) -%}<span class="badge b-{{lb[1]}}">{{lb[0]}}</span>
+{%- endmacro %}
+{% macro money(v) -%}{{ '{:,.0f}'.format((v or 0)|float).replace(',', '.') }}{%- endmacro %}
+
+{% if page == 'crm_subscribers' %}
+<div class="page-header">
+  <div class="page-title">📡 Thuê bao <span class="th-sub">kênh / đường truyền / dịch vụ đang cung cấp cho khách hàng</span></div>
+  <div class="btn-group">
+    <button class="btn btn-ghost" onclick="exportExcel('/crm/api/subscribers/export')">⬇ Xuất Excel</button>
+    {% if sub_can('sub_create') %}<button class="btn btn-primary" onclick="subOpenNew()">+ Thuê bao</button>{% endif %}
+  </div>
+</div>
+{% set st_tabs = [('open','Đang quản lý'),('active','Đang hoạt động'),('blocked','Đang chặn'),('pending','Chờ đấu nối'),('suspended','Tạm ngưng'),('terminated','Đã thanh lý'),('','Tất cả')] %}
+<div class="filter-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px">
+  {% for k, lb in st_tabs %}
+  {% set n = (sub_counts.values()|sum) if k=='' else (sub_counts.values()|sum - sub_counts.get('terminated',0)) if k=='open' else (sub_counts.get('blocked_1',0)+sub_counts.get('blocked_2',0)) if k=='blocked' else sub_counts.get(k,0) %}
+  <a class="btn btn-ghost btn-sm{{ ' active' if sub_args.get('status','')==k }}" href="?status={{k}}&q={{sub_args.get('q','')|urlencode}}">{{lb}} <span style="opacity:.7">({{n}})</span></a>
+  {% endfor %}
+  <div style="flex:1"></div>
+  <form method="get" style="display:flex;gap:6px">
+    <input type="hidden" name="status" value="{{sub_args.get('status','')}}">
+    <select class="mi" name="technology" style="width:170px" onchange="this.form.submit()"><option value="">Mọi công nghệ</option>
+      {% for t in technologies %}<option {{'selected' if sub_args.get('technology')==t}}>{{t}}</option>{% endfor %}</select>
+    <input class="mi" name="q" value="{{sub_args.get('q','')}}" placeholder="Mã TB, account, khách hàng, HĐ, địa chỉ, IP…" style="width:min(280px,60vw)">
+    <button class="btn btn-ghost">🔍</button>
+  </form>
+</div>
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Mã thuê bao</th><th>Account</th><th>Khách hàng</th><th>Dịch vụ / gói cước</th><th>Tốc độ</th><th>Công nghệ</th><th>Địa chỉ lắp đặt</th><th>Số HĐ</th><th>Đấu nối</th><th style="text-align:right">Cước tháng</th><th>Trạng thái</th></tr></thead>
+  <tbody>{% for s in subs %}<tr onclick="location.href='/crm/subscribers/{{s.id}}'" style="cursor:pointer">
+    <td style="font-family:monospace;font-weight:500;color:var(--accent)">{{s.sub_code}}</td>
+    <td style="font-family:monospace;font-size:11px">{{s.account or '—'}}</td>
+    <td style="font-size:12px">{{s.customer_name}}<div style="font-size:10px;color:var(--muted)">{{s.customer_code}}</div></td>
+    <td style="font-size:12px">{{s.service_name or '—'}}{% if s.package_name %}<div style="font-size:10px;color:var(--muted)">{{s.package_name}}</div>{% endif %}</td>
+    <td style="font-size:11px;white-space:nowrap">{% if s.bw_domestic %}TN {{s.bw_domestic}}{% endif %}{% if s.bw_intl %}<div>QT {{s.bw_intl}}</div>{% endif %}{% if not s.bw_domestic and not s.bw_intl %}—{% endif %}</td>
+    <td style="font-size:11px">{{s.technology or '—'}}</td>
+    <td style="font-size:11px;max-width:240px">{{s.install_address or '—'}}</td>
+    <td style="font-family:monospace;font-size:10px">{{s.contract_no or '—'}}</td>
+    <td style="font-size:11px;white-space:nowrap">{{s.activated_at.strftime('%d/%m/%Y') if s.activated_at else '—'}}</td>
+    <td style="text-align:right;font-size:12px;white-space:nowrap">{{money(s.monthly_fee)}}</td>
+    <td>{{sub_badge(s.status)}}</td>
+  </tr>{% else %}<tr><td colspan="11" class="empty">Chưa có thuê bao. Thuê bao được tự tạo khi WO kinh doanh hoàn tất, hoặc bấm + Thuê bao.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if subs|length >= 2000 %}<div style="font-size:11px;color:var(--muted);margin-top:6px">Hiển thị 2000 thuê bao mới nhất — lọc thêm để thu hẹp.</div>{% endif %}
+
+<div class="modal-overlay" id="mSubNew">
+  <div class="modal">
+    <div class="modal-title">+ Thuê bao mới</div>
+    <div class="form-row"><div class="mf" style="flex:2"><span class="ml">Khách hàng *</span>
+      <input class="mi" id="snCustQ" placeholder="Gõ tên / mã khách hàng…" oninput="subFindCust(this.value)" autocomplete="off">
+      <input type="hidden" id="snCust"><div id="snCustList"></div></div></div>
+    <div class="form-row"><div class="mf"><span class="ml">Mã thuê bao</span><input class="mi" id="snCode" maxlength="30" placeholder="Để trống: hệ thống tự cấp TB-năm-số"></div></div>
+    <div class="form-row"><div class="mf"><span class="ml">Dịch vụ *</span><input class="mi" id="snSvc" placeholder="VD: Leased line Internet"></div>
+      <div class="mf"><span class="ml">Account</span><input class="mi" id="snAcc" placeholder="VD: hcm_ll_congty"></div></div>
+    <div class="form-row"><div class="mf"><span class="ml">Trạng thái ban đầu</span><select class="mi" id="snSt"><option value="active">Đang hoạt động</option><option value="pending">Chờ đấu nối</option></select></div>
+      <div class="mf"><span class="ml">Ngày đấu nối</span><input class="mi" type="date" id="snAct"></div></div>
+    <div style="font-size:11.5px;color:var(--muted)">Các thông số khác (hợp đồng, tốc độ, hạ tầng, cước…) điền ở trang thuê bao sau khi tạo.</div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mSubNew')">Hủy</button><button class="btn btn-primary" onclick="subCreate()">Tạo</button></div>
+  </div>
+</div>
+<script>
+function subOpenNew(){showM('mSubNew')}
+let _subT;
+function subFindCust(q){clearTimeout(_subT);_subT=setTimeout(async()=>{
+  const box=document.getElementById('snCustList'); if(q.trim().length<2){box.innerHTML='';return}
+  const rows=(await fetch('/crm/api/customers/search?q='+encodeURIComponent(q)).then(r=>r.json()).catch(()=>[])).slice(0,10);
+  box.innerHTML=rows.map(c=>`<div style="padding:6px 10px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin:2px 0" onclick="subPickCust(${c.id},this.dataset.n)" data-n="${(c.name||'').replace(/"/g,'&quot;')}">${c.code||''} — ${c.name}</div>`).join('')||'<div style="padding:6px;color:var(--muted);font-size:12px">Không tìm thấy</div>';
+},250)}
+function subPickCust(id,name){document.getElementById('snCust').value=id;document.getElementById('snCustQ').value=name;document.getElementById('snCustList').innerHTML=''}
+async function subCreate(){
+  const r=await api('/crm/api/subscribers',{sub_code:document.getElementById('snCode').value.trim(),customer_id:document.getElementById('snCust').value,service_name:document.getElementById('snSvc').value,
+    account:document.getElementById('snAcc').value,status:document.getElementById('snSt').value,activated_at:document.getElementById('snAct').value});
+  if(!r.ok){toast(r.error||'Lỗi');return} location.href='/crm/subscribers/'+r.id}
+</script>
+
+{% elif page == 'crm_subscriber' %}
+{% set s = sub %}
+<div class="page-header">
+  <div class="page-title">📡 {{s.sub_code}} {% if s.account %}<span style="font-family:monospace;font-size:14px;color:var(--muted)">· {{s.account}}</span>{% endif %} <span style="font-size:13px;margin-left:6px">{{sub_badge(s.status)}}</span></div>
+  <div class="btn-group">
+    {% for k, a in sub_actions.items() %}
+    <button class="btn {{'btn-danger' if k in ('block_2','terminate') else 'btn-warning' if k in ('block_1','suspend') else 'btn-success'}}" onclick="subAct('{{k}}','{{a[1]}}')">{{a[1]}}</button>
+    {% endfor %}
+    {% if sub_perms.edit %}<button class="btn btn-ghost" onclick="showM('mSubEdit')">✏ Sửa</button>{% endif %}
+  </div>
+</div>
+
+<div class="table-wrap" style="padding:12px 14px;margin-bottom:12px">
+  <div class="table-header" style="padding:0 0 8px">🏢 Khách hàng &amp; hợp đồng</div>
+  <div class="sub-grid">
+    <div><span class="sl">Khách hàng</span><a href="/crm/customers/{{s.customer_id}}">{{s.customer_name}}</a> <span class="sm">{{s.customer_code}}</span></div>
+    <div><span class="sl">Số hợp đồng</span>{% if s.contract_id %}<a href="/crm/contracts/{{s.contract_id}}" style="font-family:monospace">{{s.contract_no}}</a> <span class="sm">{{s.contract_status|vnst}}</span>{% else %}—{% endif %}</div>
+    <div><span class="sl">Tính cước dịch vụ</span>{{ 'Trả trước ' ~ (s.prepaid_months or 12) ~ ' tháng / lần' if s.billing_type=='prepaid' else billing_types.get(s.billing_type, s.billing_type) }}</div>
+    <div><span class="sl">WO triển khai</span>{% if s.crm_wo_id %}<a href="/crm/work-orders/{{s.crm_wo_id}}" style="font-family:monospace">{{s.crm_wo_code}}</a>{% else %}—{% endif %}</div>
+  </div>
+</div>
+
+<div class="sub-tabs" id="subTabs">
+  <button class="active" data-t="info">Thông tin</button>
+  <button data-t="dev">Thiết bị ({{sub_devices|length}})</button>
+  {% if sub_bill %}<button data-t="bill">Biến động tài khoản</button>{% endif %}
+  <button data-t="cskh">Lịch sử CSKH ({{sub_tickets|length}})</button>
+  <button data-t="hist">LS chặn mở / thay đổi ({{sub_events|length}})</button>
+</div>
+
+<div class="sub-pane table-wrap" data-p="info" style="padding:14px">
+  <div class="sub-grid">
+    <div><span class="sl">Mã thuê bao</span><b style="font-family:monospace">{{s.sub_code}}</b></div>
+    <div><span class="sl">Account đường dây</span><span style="font-family:monospace">{{s.account or '—'}}</span></div>
+    <div><span class="sl">Dịch vụ</span>{{s.service_name or '—'}}</div>
+    <div><span class="sl">Gói cước</span>{{s.package_name or '—'}}</div>
+    <div><span class="sl">Ngày đấu nối</span>{{s.activated_at.strftime('%d/%m/%Y') if s.activated_at else '—'}}</div>
+    <div><span class="sl">Trạng thái</span>{{sub_badge(s.status)}} <span class="sm">{{s.status_changed_at.strftime('%d/%m/%Y %H:%M') if s.status_changed_at}}</span></div>
+    <div><span class="sl">Tốc độ trong nước</span>{{s.bw_domestic or '—'}}</div>
+    <div><span class="sl">Tốc độ quốc tế</span>{{s.bw_intl or '—'}}</div>
+    <div><span class="sl">IP tĩnh</span><span style="font-family:monospace">{{s.static_ip or '—'}}</span></div>
+    <div><span class="sl">Công nghệ</span>{{s.technology or '—'}}</div>
+    <div><span class="sl">POP / điểm tập trung</span>{{s['pop'] or '—'}}</div>
+    <div><span class="sl">Thiết bị kết cuối (OLT / DSLAM / switch)</span>{{s.infra_device or '—'}}</div>
+    <div><span class="sl">Port</span>{{s.infra_port or '—'}}</div>
+    <div><span class="sl">VLAN</span>{{s.vlan or '—'}}</div>
+    <div><span class="sl">Account PPPoE</span><span style="font-family:monospace">{{s.pppoe_account or '—'}}</span></div>
+    <div><span class="sl">Tuyến đầu vào (underlay)</span>{% if s.input_subscription_id %}{{s.input_supplier or ''}} · <span style="font-family:monospace">{{s.input_contract_no or ''}}</span> <span class="sm">{{s.input_product or ''}}</span>{% else %}—{% endif %}</div>
+    {% if s.terminated_at %}<div><span class="sl">Ngày thanh lý</span>{{s.terminated_at.strftime('%d/%m/%Y')}}</div>{% endif %}
+    <div style="grid-column:1/-1"><span class="sl">Địa chỉ lắp đặt</span>{{s.install_address or '—'}}{% if s.site_id %} <span class="sm">· Địa điểm {{s.site_code or ''}} {{s.site_name or ''}}</span>{% endif %}</div>
+  </div>
+  <div class="sub-sep"></div>
+  <div class="sub-grid">
+    <div><span class="sl">Cước tháng (chưa VAT)</span><b>{{money(s.monthly_fee)}} đ</b></div>
+    <div><span class="sl">VAT</span>{{'%g'|format(s.vat_rate|float)}}%</div>
+    <div><span class="sl">Cước tháng (gồm VAT)</span>{{money((s.monthly_fee|float) * (1 + (s.vat_rate|float)/100))}} đ</div>
+    <div><span class="sl">Tính cước</span>{{billing_types.get(s.billing_type, s.billing_type)}}{% if s.billing_type != 'monthly' %} <span class="sm">· không lập cước tháng</span>{% elif not s.activated_at %} <span class="sm">· chưa đấu nối, chưa tính cước</span>{% endif %}{% if s.billing_type=='prepaid' and s.prepaid_months %} · {{s.prepaid_months}} tháng{% endif %}</div>
+  </div>
+  {% if s.contract_id %}
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)" id="subLineBox">
+    <span>Gói cước, tốc độ, cước tháng lấy từ dòng bảng giá hợp đồng:</span>
+    {% if sub_perms.billing %}<select class="mi" id="subLine" data-nosearch style="max-width:520px;width:auto;font-size:12px"><option value="">Đang tải…</option></select>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="subFillLine()">↻ Lấy từ hợp đồng</button>
+    {% else %}<span id="subLineTxt">—</span>{% endif %}
+  </div>
+  <script>
+  (async function(){
+    const r=await fetch('/crm/api/subscribers/{{s.id}}/contract-lines',{credentials:'same-origin'}).then(x=>x.json()).catch(()=>null);
+    const sel=document.getElementById('subLine'),txt=document.getElementById('subLineTxt');
+    if(!r||!r.ok){if(sel)sel.innerHTML='<option value="">Không tải được</option>';return;}
+    const cur=r.lines.find(l=>l.id===r.current);
+    if(txt){txt.textContent=cur?cur.label:(r.lines.length?'chưa chọn dòng':'hợp đồng chưa có dòng cước tháng');return;}
+    sel.innerHTML=r.lines.length?'':'<option value="">Hợp đồng chưa có dòng cước tháng / trả trước</option>';
+    r.lines.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.label;sel.appendChild(o);});
+    if(cur)sel.value=cur.id;else if(r.lines.length>1){const o=document.createElement('option');o.value='';o.textContent='— Chọn dòng dịch vụ —';sel.insertBefore(o,sel.firstChild);sel.value='';}
+  })();
+  async function subFillLine(){
+    const v=document.getElementById('subLine').value;if(!v){toast('Chọn dòng dịch vụ của hợp đồng','err');return;}
+    if(!confirm('Ghi gói cước, tốc độ, cước tháng, địa chỉ của thuê bao theo dòng hợp đồng đã chọn?'))return;
+    const r=await api('/crm/api/subscribers/{{s.id}}/fill-from-contract',{line_id:+v});
+    if(r.ok){toast(r.changed&&r.changed.length?'Đã cập nhật thông tin từ hợp đồng':'Thông tin đã khớp hợp đồng','ok');setTimeout(()=>location.reload(),600);}else toast(r.error||'Lỗi','err');
+  }
+  </script>
+  {% endif %}
+  <div class="sub-sep"></div>
+  <div style="color:var(--red);font-size:12px;font-weight:500;margin-bottom:6px">Thông tin liên hệ khảo sát, lắp đặt, xử lý sự cố</div>
+  <div class="sub-grid">
+    <div><span class="sl">Người liên hệ</span>{{s.tech_contact_name or '—'}}</div>
+    <div><span class="sl">Điện thoại liên hệ</span>{% if s.tech_contact_phone %}<a href="tel:{{s.tech_contact_phone}}">{{s.tech_contact_phone}}</a>{% else %}—{% endif %}</div>
+    {% if s.notes %}<div style="grid-column:1/-1"><span class="sl">Ghi chú</span>{{s.notes}}</div>{% endif %}
+  </div>
+  <div style="font-size:11px;color:var(--muted);margin-top:10px">Tạo {{s.created_at.strftime('%d/%m/%Y %H:%M') if s.created_at}}{% if s.creator_name %} bởi {{s.creator_name}}{% endif %}</div>
+</div>
+
+<div class="sub-pane table-wrap" data-p="dev" style="display:none;overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Thiết bị</th><th>Serial</th><th>MAC</th><th>Mã TB ghi trên thiết bị</th><th>Trạng thái</th></tr></thead>
+  <tbody>{% for d in sub_devices %}<tr><td style="font-size:12px">{{d.product_name}} <span class="sm">{{d.product_code}}</span></td>
+    <td style="font-family:monospace;font-size:11px">{{d.serial}}</td><td style="font-family:monospace;font-size:11px">{{d.mac or '—'}}</td>
+    <td style="font-family:monospace;font-size:11px">{{d.subscriber_id or '—'}}</td>
+    <td><span class="badge b-{{'green' if d.status=='installed' else 'amber'}}">{{d.status|vnst}}</span></td></tr>
+  {% else %}<tr><td colspan="5" class="empty">Chưa có thiết bị. Thiết bị hiện ở đây khi KTV ghi mã thuê bao / account lúc lắp, hoặc xuất theo WO triển khai của thuê bao.</td></tr>{% endfor %}</tbody>
+</table></div>
+
+{% if sub_bill %}{% from "bill_macros.html" import statement %}
+<div class="sub-pane table-wrap" data-p="bill" style="display:none;padding:10px 14px">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap">
+    <span class="badge b-{{'red' if sub_bill.remaining > 0 else 'green'}}">Còn nợ {{money(sub_bill.remaining)}} đ</span>
+    {% if sub_bill.max_overdue %}<span class="badge b-red">Quá hạn {{sub_bill.max_overdue}} ngày</span>{% endif %}
+    <span class="sm">Tiền khách trả được phân bổ vào cước cũ nhất trước (theo hợp đồng / khách hàng).</span>
+  </div>
+  {{ statement(sub_bill.rows, False) }}
+</div>
+{% endif %}
+
+<div class="sub-pane table-wrap" data-p="cskh" style="display:none;overflow-x:auto;width:0;min-width:100%"><table style="min-width:900px">
+  <thead><tr><th>Ticket</th><th>Nội dung</th><th>Kênh</th><th>Ưu tiên</th><th>Tạo lúc</th><th>Xử lý xong</th><th>Phụ trách</th><th>Đánh giá</th><th>Trạng thái</th></tr></thead>
+  <tbody>{% for t in sub_tickets %}<tr onclick="location.href='/ticket/{{t.id}}'" style="cursor:pointer">
+    <td style="font-family:monospace;font-size:11px;color:var(--accent)">{{t.ticket_no}}</td><td style="font-size:12px">{{t.title}}</td>
+    <td style="font-size:11px">{{t.channel|vnl}}</td><td style="font-size:11px">{{t.priority|vnl}}</td>
+    <td style="font-size:11px;white-space:nowrap">{{t.created_at.strftime('%d/%m/%Y %H:%M') if t.created_at}}</td>
+    <td style="font-size:11px;white-space:nowrap">{{t.resolved_at.strftime('%d/%m/%Y %H:%M') if t.resolved_at else '—'}}</td>
+    <td style="font-size:11px">{{t.assignee or '—'}}</td><td style="font-size:11px">{{('★' * (t.csat_score|int)) if t.csat_score else '—'}}</td>
+    <td><span class="badge b-gray">{{t.status|vnst}}</span></td></tr>
+  {% else %}<tr><td colspan="9" class="empty">Chưa có ticket nào của thuê bao này</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<div class="sub-pane table-wrap" data-p="hist" style="display:none;overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Thời gian</th><th>Thao tác</th><th>Trạng thái</th><th>Lý do / nội dung</th><th>Người thực hiện</th></tr></thead>
+  <tbody>{% for e in sub_events %}<tr>
+    <td style="font-size:11px;white-space:nowrap">{{e.created_at.strftime('%d/%m/%Y %H:%M') if e.created_at}}</td>
+    <td style="font-size:12px">{{ 'Tạo thuê bao' if e.action=='create' else 'Sửa thông tin' if e.action=='update' else action_labels.get(e.action, e.action) }}</td>
+    <td style="font-size:11px;white-space:nowrap">{% if e.from_status and e.from_status != e.to_status %}{{sub_badge(e.from_status)}} → {% endif %}{% if e.to_status %}{{sub_badge(e.to_status)}}{% endif %}</td>
+    <td style="font-size:12px">{{e.reason or ''}}{% if e.detail %}<div style="font-size:10.5px;color:var(--muted);white-space:pre-wrap">{{e.detail}}</div>{% endif %}</td>
+    <td style="font-size:11px">{{e.full_name or '—'}}</td></tr>
+  {% else %}<tr><td colspan="5" class="empty">Chưa có lịch sử</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<div class="modal-overlay" id="mSubAct">
+  <div class="modal">
+    <div class="modal-title" id="saTitle"></div>
+    <div class="mf"><span class="ml">Lý do *</span><textarea class="mi" id="saReason" rows="3" placeholder="VD: Nợ cước quá hạn 30 ngày / Khách yêu cầu tạm ngưng"></textarea></div>
+    <div style="font-size:11.5px;color:var(--muted)">Hệ thống chỉ ghi nhận trạng thái và lịch sử. Kỹ thuật / NOC thực hiện chặn, mở trên thiết bị mạng.</div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mSubAct')">Hủy</button><button class="btn btn-primary" id="saBtn">Xác nhận</button></div>
+  </div>
+</div>
+
+{% if sub_perms.edit %}
+<div class="modal-overlay" id="mSubEdit">
+  <div class="modal modal-lg">
+    <div class="modal-title">✏ Sửa thuê bao {{s.sub_code}}</div>
+    {% set tech_only = 'service_name' not in sub_perms.fields %}
+    {% if tech_only %}<div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Bạn chỉ sửa được các ô đang mở (theo Cấu hình chung › Phân quyền › Chức năng Thuê bao).</div>{% endif %}
+    {% if sub_perms.code %}<div class="form-row"><div class="mf"><span class="ml">Mã thuê bao</span><input class="mi" data-f="sub_code" maxlength="30" value="{{s.sub_code}}">
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">Đổi mã: thiết bị và WO đang gắn mã cũ được cập nhật theo. 2–30 ký tự chữ không dấu, số, . _ / -</div></div></div>{% endif %}
+    <div class="form-row">
+      <div class="mf"><span class="ml">Account đường dây</span><input class="mi" data-f="account" value="{{s.account or ''}}" {{'disabled' if tech_only}}></div>
+      <div class="mf"><span class="ml">Dịch vụ</span><input class="mi" data-f="service_name" value="{{s.service_name or ''}}" {{'disabled' if tech_only}}></div>
+      <div class="mf"><span class="ml">Gói cước</span><input class="mi" data-f="package_name" value="{{s.package_name or ''}}" {{'disabled' if tech_only}}></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Hợp đồng</span><select class="mi" data-f="contract_id" {{'disabled' if tech_only}}><option value="">— Không —</option>
+        {% for c in sub_contracts %}<option value="{{c.id}}" {{'selected' if c.id==s.contract_id}}>{{c.contract_no}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">Địa điểm lắp đặt</span><select class="mi" data-f="site_id" {{'disabled' if tech_only}}><option value="">— Không —</option>
+        {% for t in sub_sites %}<option value="{{t.id}}" {{'selected' if t.id==s.site_id}}>{{t.site_code or ''}} {{t.site_name or t.address}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">Ngày đấu nối</span><input class="mi" type="date" data-f="activated_at" value="{{s.activated_at.isoformat() if s.activated_at else ''}}" {{'disabled' if tech_only}}></div>
+    </div>
+    <div class="form-row"><div class="mf"><span class="ml">Địa chỉ lắp đặt</span><input class="mi" data-f="install_address" value="{{s.install_address or ''}}" {{'disabled' if tech_only}}></div></div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Tốc độ trong nước</span><input class="mi" data-f="bw_domestic" value="{{s.bw_domestic or ''}}" placeholder="VD: 100 Mbps" {{'disabled' if tech_only}}></div>
+      <div class="mf"><span class="ml">Tốc độ quốc tế</span><input class="mi" data-f="bw_intl" value="{{s.bw_intl or ''}}" placeholder="VD: 10 Mbps" {{'disabled' if tech_only}}></div>
+      <div class="mf"><span class="ml">IP tĩnh</span><input class="mi" data-f="static_ip" value="{{s.static_ip or ''}}" placeholder="VD: 203.0.113.10/30"></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Công nghệ</span><select class="mi" data-f="technology"><option value="">—</option>
+        {% for t in technologies %}<option {{'selected' if t==s.technology}}>{{t}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">POP / điểm tập trung</span><input class="mi" data-f="pop" value="{{s['pop'] or ''}}" placeholder="VD: POP Q1-01"></div>
+      <div class="mf"><span class="ml">Thiết bị kết cuối (OLT / DSLAM / switch)</span><input class="mi" data-f="infra_device" value="{{s.infra_device or ''}}"></div>
+      <div class="mf"><span class="ml">Port</span><input class="mi" data-f="infra_port" value="{{s.infra_port or ''}}"></div>
+      <div class="mf"><span class="ml">VLAN</span><input class="mi" data-f="vlan" value="{{s.vlan or ''}}"></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Account PPPoE <span class="sm">(không lưu mật khẩu)</span></span><input class="mi" data-f="pppoe_account" value="{{s.pppoe_account or ''}}"></div>
+      <div class="mf" style="flex:2"><span class="ml">Tuyến nhà cung cấp đầu vào</span><select class="mi" data-f="input_subscription_id" {{'disabled' if tech_only}}><option value="">— Không —</option>
+        {% for i in sub_inputs %}<option value="{{i.id}}" {{'selected' if i.id==s.input_subscription_id}}>{{i.supplier or ''}} · {{i.contract_no or ''}} · {{i.product or ''}}</option>{% endfor %}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Người liên hệ kỹ thuật</span><input class="mi" data-f="tech_contact_name" value="{{s.tech_contact_name or ''}}"></div>
+      <div class="mf"><span class="ml">Điện thoại</span><input class="mi" data-f="tech_contact_phone" value="{{s.tech_contact_phone or ''}}"></div>
+    </div>
+    {% if sub_perms.billing %}
+    <div class="form-row">
+      <div class="mf"><span class="ml">Cước tháng (chưa VAT, đ)</span><input class="mi" data-f="monthly_fee" value="{{'%.0f'|format(s.monthly_fee|float)}}" inputmode="numeric"></div>
+      <div class="mf"><span class="ml">VAT %</span><input class="mi" data-f="vat_rate" value="{{'%g'|format(s.vat_rate|float)}}" inputmode="decimal"></div>
+      <div class="mf"><span class="ml">Tính cước</span><select class="mi" data-f="billing_type">{% for k, v in billing_types.items() %}<option value="{{k}}" {{'selected' if k==s.billing_type}}>{{v}}</option>{% endfor %}</select></div>
+      <div class="mf"><span class="ml">Số tháng trả trước</span><input class="mi" data-f="prepaid_months" value="{{s.prepaid_months or ''}}" inputmode="numeric"></div>
+    </div>
+    {% endif %}
+    <div class="form-row"><div class="mf"><span class="ml">Ghi chú</span><textarea class="mi" data-f="notes" rows="2">{{s.notes or ''}}</textarea></div></div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mSubEdit')">Hủy</button><button class="btn btn-primary" onclick="subSave()">💾 Lưu</button></div>
+  </div>
+</div>
+<script>
+(function(){const allow=new Set({{ sub_perms.fields|tojson }});
+  document.querySelectorAll('#mSubEdit [data-f]').forEach(x=>{if(x.dataset.f!=='sub_code'&&!allow.has(x.dataset.f))x.disabled=true;});})();
+</script>
+{% endif %}
+<script>
+document.querySelectorAll('#subTabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#subTabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.sub-pane').forEach(p=>p.style.display=p.dataset.p===b.dataset.t?'':'none');
+  try{history.replaceState(null,'','#'+b.dataset.t)}catch(e){}
+});
+(function(){const h=(location.hash||'').slice(1);const b=document.querySelector('#subTabs button[data-t="'+h+'"]');if(b)b.click()})();
+function subAct(k,label){
+  document.getElementById('saTitle').textContent=label+' thuê bao {{s.sub_code}}';
+  document.getElementById('saReason').value='';
+  document.getElementById('saBtn').onclick=async()=>{
+    const r=await api('/crm/api/subscribers/{{s.id}}/status',{action:k,reason:document.getElementById('saReason').value});
+    if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã '+label.toLowerCase()+' → '+r.label,'ok'); setTimeout(()=>location.reload(),600)};
+  showM('mSubAct');
+}
+async function subSave(){
+  const d={}; document.querySelectorAll('#mSubEdit [data-f]').forEach(el=>{if(!el.disabled)d[el.dataset.f]=el.value});
+  if(d.monthly_fee!==undefined)d.monthly_fee=d.monthly_fee.replace(/[.\s]/g,'');
+  const r=await api('/crm/api/subscribers/{{s.id}}',d,'PUT');
+  if(!r.ok){toast(r.error||'Lỗi');return} toast('Đã lưu','ok'); setTimeout(()=>location.reload(),500);
+}
+</script>
+{% endif %}
+
+<style>
+.sub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 18px;font-size:13px}
+.sub-grid .sl{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.sub-grid .sm,.sm{font-size:11px;color:var(--muted)}
+.sub-sep{border-top:1px dashed var(--border);margin:12px 0}
+.sub-tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:10px;flex-wrap:wrap}
+.sub-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+.sub-tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+</style>

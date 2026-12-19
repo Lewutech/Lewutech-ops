@@ -1,0 +1,127 @@
+{#- Cấu hình chung › Thông báo đẩy (lwt/system/push_admin.py). Biến: push -#}
+{% if not is_admin %}
+<div class="fx-card">Chỉ Quản trị hệ thống xem và cấu hình thông báo đẩy.</div>
+{% else %}
+{% set p = push %}
+<style>
+  .ps-st{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .ps-st:last-child{border-bottom:0}
+  .ps-st .k{width:210px;flex-shrink:0;color:var(--muted)}
+  .ps-st .v{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ps-ok{color:var(--green);font-weight:600}.ps-bad{color:var(--red);font-weight:600}.ps-warn{color:var(--amber);font-weight:600}
+  .ps-steps{margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:var(--text2)}
+  .ps-apps{width:100%;border-collapse:collapse;font-size:12.5px}
+  .ps-apps th,.ps-apps td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+  .ps-apps th{font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  code.k{font-size:11.5px;background:var(--surface3);padding:1px 5px;border-radius:4px}
+</style>
+
+<div class="fx-grid">
+  <div class="fx-card">
+    <h3>Máy chủ gửi thông báo (Firebase Admin)</h3>
+    <div class="ps-st"><span class="k">Trạng thái</span><span class="v">
+      {% if p.ready %}<span class="ps-ok">✓ Đang hoạt động</span> — hệ thống tự đẩy thông báo xuống điện thoại
+      {% else %}<span class="ps-bad">✗ Chưa hoạt động</span>{% if p.error %} — {{p.error}}{% endif %}{% endif %}</span></div>
+    <div class="ps-st"><span class="k">Thư viện firebase-admin</span><span class="v">{% if p.lib %}<span class="ps-ok">✓ Đã cài</span>{% else %}<span class="ps-bad">✗ Chưa cài</span> — trên máy chủ chạy <code class="k">pip install firebase-admin</code> rồi khởi động lại{% endif %}</span></div>
+    <div class="ps-st"><span class="k">File khóa service account</span><span class="v">
+      {% if p.sa.exists %}
+        {% if p.sa.type_ok %}<span class="ps-ok">✓ Hợp lệ</span>{% else %}<span class="ps-bad">✗ Không đúng loại</span>{% endif %}
+        · dự án <b>{{p.sa.project_id or '?'}}</b><br><span style="font-size:12px;color:var(--muted)">{{p.sa.client_email}}</span>
+        {% if p.sa.mode_ok is defined and not p.sa.mode_ok %}<br><span class="ps-warn">⚠ Quyền file {{p.sa.mode}} — nên là 600 (tải lại file ở dưới để hệ thống tự đặt)</span>{% endif %}
+        {% if p.sa.read_error %}<br><span class="ps-bad">{{p.sa.read_error}}</span>{% endif %}
+      {% else %}<span class="ps-bad">✗ Chưa có</span>{% endif %}
+      <div style="font-size:11.5px;color:var(--muted);margin-top:2px">Lưu tại <code class="k">{{p.sa.path}}</code>. Khóa bí mật không bao giờ hiển thị trên web.</div></span></div>
+    {% if p.project_mismatch %}<div class="ps-st"><span class="k"></span><span class="v ps-bad">✗ Khóa service account thuộc dự án <b>{{p.sa.project_id}}</b> nhưng file cấu hình app thuộc dự án khác — thông báo sẽ không tới. Dùng khóa và file cấu hình của <b>cùng một</b> dự án Firebase.</span></div>{% endif %}
+    {% if p.last_send_error %}<div class="ps-st"><span class="k">Lỗi gửi gần nhất</span><span class="v ps-warn">{{p.last_send_error}}</span></div>{% endif %}
+    <div style="margin-top:12px">
+      <div style="font-size:12.5px;font-weight:600;margin-bottom:6px">{{ 'Thay' if p.sa.exists else 'Tải lên' }} file khóa service account</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="file" id="psFile" accept=".json,application/json" class="mi" style="max-width:320px">
+        <button class="btn btn-primary" onclick="psUpload()">⬆ Tải lên &amp; kích hoạt</button>
+        <button class="btn btn-ghost" onclick="psReload()">↻ Nạp lại</button>
+      </div>
+      <ol class="ps-steps">
+        <li>Mở <b>console.firebase.google.com</b> › dự án của công ty › ⚙ <b>Project settings</b> › tab <b>Service accounts</b>.</li>
+        <li>Bấm <b>Generate new private key</b> › tải file .json về máy.</li>
+        <li>Chọn file đó ở ô trên › <b>Tải lên &amp; kích hoạt</b>. Xong thì xóa file khỏi máy tính, không gửi qua chat / email.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="fx-card">
+    <h3>Gửi thử &amp; tùy chọn</h3>
+    <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Gửi 1 thông báo thử tới mọi điện thoại đã đăng ký của một người (app nhân viên).</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="psUser" class="mi" style="max-width:280px">
+        <option value="">— Chọn người nhận —</option>
+        {% set _has = p.tokens|map(attribute='user_id')|list %}
+        {% for u in p.users %}<option value="{{u.id}}">{{u.full_name or u.username}}{{ ' · ' ~ _has.count(u.id) ~ ' thiết bị' if u.id in _has else ' · chưa có thiết bị' }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-ghost" onclick="psTest()">📨 Gửi thử</button>
+    </div>
+    <div style="font-size:12.5px;font-weight:600;margin:16px 0 6px">Đẩy tin nhắn Trao đổi nội bộ xuống điện thoại</div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="psChatD" {{'checked' if p.settings.push_chat_direct}}> Tin nhắn riêng (1-1)</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="psChatG" {{'checked' if p.settings.push_chat_group}}> Tin nhắn nhóm (trừ nhóm người dùng đã tắt thông báo)</label>
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Khi bị nhắc tên (@) luôn có thông báo. Các thông báo nghiệp vụ (giao WO, chờ duyệt, hàng chuyển đến, ticket…) luôn được đẩy.</div>
+    <button class="btn btn-primary btn-sm" onclick="psSave()">💾 Lưu tùy chọn</button>
+    <div style="font-size:12.5px;font-weight:600;margin:16px 0 4px">Thiết bị đã đăng ký</div>
+    <div style="font-size:13px">App nhân viên: {% for k, n in p.stats.staff.items() %}<b>{{n}}</b> {{ 'Android' if k=='android' else 'iPhone/iPad' if k=='ios' else k }}{{ ' · ' if not loop.last }}{% else %}chưa có{% endfor %}<br>
+      App khách hàng: {% for k, n in p.stats.customer.items() %}<b>{{n}}</b> {{ 'Android' if k=='android' else 'iPhone/iPad' if k=='ios' else k }}{{ ' · ' if not loop.last }}{% else %}chưa có{% endfor %}</div>
+  </div>
+</div>
+
+<div class="fx-card" style="margin-bottom:14px">
+  <h3>Cấu hình Firebase trong từng app</h3>
+  <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Mỗi app cần file cấu hình Firebase lúc <b>build</b>; thiếu file thì bản app đó chạy bình thường nhưng không nhận thông báo đẩy. Sau khi bổ sung, build lại app (Phòng CNTT chạy GitHub Actions).</div>
+  <div style="overflow-x:auto;width:0;min-width:100%"><table class="ps-apps">
+    <thead><tr><th>App</th><th>Android (google-services.json)</th><th>iPhone / iPad (GoogleService-Info.plist + khóa APNs)</th></tr></thead>
+    <tbody>{% for a in p.apps %}<tr>
+      <td><b>{{a.name}}</b><div style="color:var(--muted)">{{a.package}}</div></td>
+      <td>{% if a.android.exists and a.android.has_app %}<span class="ps-ok">✓ Có trong mã nguồn</span> · dự án {{a.android.project_id}}
+          {% elif a.android.exists %}<span class="ps-bad">✗ File chưa có app {{a.package}}</span> (có: {{(a.android.packages or [])|join(', ')}})
+          {% else %}<span class="ps-warn">Không có trong mã nguồn</span> — cần secret GitHub <code class="k">{{a.secret_android}}</code>, nếu chưa có thì build không có thông báo{% endif %}</td>
+      <td>{% if a.ios.exists and a.ios.has_app %}<span class="ps-ok">✓ Có trong mã nguồn</span> · dự án {{a.ios.project_id}}
+          {% elif a.ios.exists %}<span class="ps-bad">✗ Bundle ID trong file là {{a.ios.bundle}}</span>
+          {% else %}<span class="ps-warn">Không có trong mã nguồn</span> — cần secret GitHub <code class="k">{{a.secret_ios}}</code> và khóa APNs trong Firebase{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <details style="margin-top:10px;font-size:12.5px"><summary style="cursor:pointer;font-weight:600">Các bước bổ sung app vào Firebase (làm một lần)</summary>
+    <ol class="ps-steps">
+      <li><b>Android</b>: Firebase console › Project settings › <b>Add app</b> › Android › package <code class="k">vn.lewutech.ops</code> (app nhân viên) / <code class="k">vn.lewutech.cskh</code> (app khách hàng) › tải <b>google-services.json</b>. Một file tải về sau cùng chứa cả 2 app.</li>
+      <li>Lưu nội dung file vào GitHub › repo › Settings › Secrets and variables › Actions: <code class="k">GOOGLE_SERVICES_JSON</code> (app nhân viên) và <code class="k">CUSTOMER_GOOGLE_SERVICES_JSON</code> (app khách hàng) — hoặc gửi file cho Phòng CNTT đưa vào mã nguồn.</li>
+      <li><b>iPhone / iPad</b> (cần tài khoản Apple Developer): Apple Developer › Keys › tạo khóa <b>Apple Push Notifications service (APNs)</b> (.p8) › Firebase console › Project settings › <b>Cloud Messaging</b> › Apple app configuration › tải khóa .p8 lên (kèm Key ID, Team ID).</li>
+      <li>Firebase › Add app › iOS › bundle ID <code class="k">vn.lewutech.ops</code> / <code class="k">vn.lewutech.cskh</code> › tải <b>GoogleService-Info.plist</b> › lưu vào secret <code class="k">GOOGLE_SERVICE_INFO_PLIST</code> / <code class="k">CUSTOMER_GOOGLE_SERVICE_INFO_PLIST</code>. Build iOS qua GitHub macOS Actions; cấu hình certificate, provisioning profile và App Store Connect API secrets theo tài liệu triển khai iOS.</li>
+      <li>Build lại app (GitHub › Actions › Build app nhân viên / app khách hàng › Run workflow), cài bản mới, mở app › <b>Thêm › Bật &amp; gửi thử thông báo</b>.</li>
+    </ol>
+  </details>
+</div>
+
+<div class="fx-card">
+  <h3>Thiết bị app nhân viên ({{p.tokens|length}})</h3>
+  <div style="overflow-x:auto;width:0;min-width:100%"><table class="ps-apps">
+    <thead><tr><th>Người dùng</th><th>Nền tảng</th><th>Phiên bản app</th><th>Cập nhật</th><th>Lỗi gần nhất</th><th></th></tr></thead>
+    <tbody>{% for t in p.tokens %}<tr>
+      <td>{{t.full_name or t.username or ('#' ~ t.user_id)}}<div style="color:var(--muted)">{{t.role|vnl if t.role else ''}}</div></td>
+      <td>{{ 'Android' if t.platform=='android' else 'iPhone/iPad' if t.platform=='ios' else t.platform }}</td>
+      <td>{{t.app_version or '—'}}</td>
+      <td>{{t.updated_at.strftime('%d/%m/%Y %H:%M') if t.updated_at else ''}}</td>
+      <td style="color:var(--amber);max-width:260px">{{t.last_error or ''}}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="psDel({{t.id}})" title="Gỡ thiết bị (máy đó sẽ tự đăng ký lại khi mở app)">Gỡ</button></td>
+    </tr>{% else %}<tr><td colspan="6" class="empty">Chưa có thiết bị nào. Nhân viên mở app › Thêm › Bật &amp; gửi thử thông báo.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+
+<script>
+async function psUpload(){const f=document.getElementById('psFile').files[0];if(!f){toast('Chọn file .json','err');return}
+  const fd=new FormData();fd.append('file',f);
+  const r=await fetch('/wms/api/site/push/credentials',{method:'POST',body:fd,credentials:'same-origin'}).then(x=>x.json()).catch(()=>({ok:false,error:'Lỗi kết nối'}));
+  document.getElementById('psFile').value='';
+  if(!r.ok){toast(r.error||'Lỗi','err');return}toast('Đã kích hoạt Firebase dự án '+r.project_id,'ok');setTimeout(()=>location.reload(),900)}
+async function psReload(){const r=await api('/wms/api/site/push/reload',{});toast(r.ok?'Firebase đang hoạt động':(r.error||'Chưa hoạt động'),r.ok?'ok':'err');setTimeout(()=>location.reload(),900)}
+async function psTest(){const u=document.getElementById('psUser').value;if(!u){toast('Chọn người nhận','err');return}
+  const r=await api('/wms/api/site/push/test',{user_id:+u});toast(r.ok?('Đã gửi tới '+r.sent+' thiết bị'+(r.failed?(', lỗi '+r.failed):'')):(r.error||'Không gửi được'),r.ok?'ok':'err')}
+async function psSave(){const r=await api('/wms/api/site/push/settings',{push_chat_direct:document.getElementById('psChatD').checked,push_chat_group:document.getElementById('psChatG').checked});
+  toast(r.ok?'Đã lưu':'Lỗi',r.ok?'ok':'err')}
+async function psDel(id){if(!confirm('Gỡ thiết bị này? Máy đó sẽ tự đăng ký lại khi mở app.'))return;const r=await api('/wms/api/site/push/tokens/'+id+'/delete',{});if(r.ok)location.reload()}
+</script>
+{% endif %}

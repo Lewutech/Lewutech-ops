@@ -1,0 +1,83 @@
+{#- Tra cứu thuê bao (lwt/crm/subscribers.py › crm_subscriber_lookup) — CSKH, Kỹ thuật, Kinh doanh.
+    Biến: lk_q, lk_rows (thuê bao + devices + thông số hạ tầng). -#}
+<div class="page-header">
+  <div class="page-title">Tra cứu thuê bao <span>· khách hàng đang dùng dịch vụ gì, kết cuối ở đâu</span></div>
+</div>
+<form method="get" action="/crm/subscribers/lookup" class="lk-search">
+  <svg class="ic"><use href="#i-search"/></svg>
+  <input name="q" value="{{lk_q}}" autofocus autocomplete="off"
+    placeholder="Mã thuê bao, account, PPPoE, IP tĩnh, tên / mã khách hàng, địa chỉ, POP, thiết bị kết cuối, VLAN, serial / MAC thiết bị…">
+  <button class="btn btn-primary" type="submit">Tra cứu</button>
+</form>
+<style>
+  .lk-search{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:10px 12px;box-shadow:var(--sh);margin-bottom:16px}
+  .lk-search svg{width:20px;height:20px;color:var(--muted);flex-shrink:0}
+  .lk-search input{flex:1;border:0;outline:none;background:none;font:inherit;font-size:15px;color:var(--text);min-width:0}
+  .lk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);box-shadow:var(--sh);margin-bottom:14px;overflow:hidden}
+  .lk-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface2)}
+  .lk-h .code{font-family:ui-monospace,monospace;font-size:16px;font-weight:700;color:var(--accent);text-decoration:none}
+  .lk-h .cust{font-weight:600}.lk-h .r{margin-left:auto;display:flex;gap:6px}
+  .lk-b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+  .lk-sec{padding:12px 16px;border-right:1px solid var(--border)}.lk-sec:last-child{border-right:0}
+  .lk-sec h4{margin:0 0 8px;font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .lk-kv{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 10px;font-size:12.5px}
+  .lk-kv span{color:var(--muted)}.lk-kv b{font-weight:500;overflow-wrap:anywhere}
+  .lk-kv .mono{font-family:ui-monospace,monospace}
+  .lk-dev{font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--border)}.lk-dev:last-child{border-bottom:0}
+  .lk-dev .s{font-family:ui-monospace,monospace;font-weight:600}
+  @media(max-width:1000px){.lk-b{grid-template-columns:1fr}.lk-sec{border-right:0;border-bottom:1px solid var(--border)}}
+</style>
+{% if lk_q and lk_q|length < 2 %}
+<div class="empty">Gõ ít nhất 2 ký tự.</div>
+{% elif lk_q and not lk_rows %}
+<div class="empty">Không tìm thấy thuê bao khớp “{{lk_q}}”. Thử mã thuê bao, account, PPPoE, IP, tên khách hàng, serial thiết bị…</div>
+{% elif not lk_q %}
+<div class="fx-card" style="font-size:13px;color:var(--text2);line-height:1.7">
+  <b>Tra cứu nhanh 1 thuê bao để hỗ trợ khách hàng / xử lý sự cố:</b> dịch vụ, gói cước, tốc độ, trạng thái (đang chặn?), hợp đồng,
+  <b>POP</b>, <b>thiết bị kết cuối</b> (OLT / switch) + <b>port</b> + <b>VLAN</b>, PPPoE, IP tĩnh, tuyến đầu vào, thiết bị đầu cuối đã lắp (serial / MAC), liên hệ kỹ thuật, số ticket đang mở.<br>
+  Mã thuê bao do <b>Kinh doanh</b> khai báo trên WO kinh doanh (hoặc ở Thuê bao & cước › Thuê bao). Thông số hạ tầng do <b>Kỹ thuật / NOC</b> điền ở trang thuê bao.
+  Cũng tìm được ngay từ ô tìm nhanh trên menu (Ctrl + K).
+</div>
+{% endif %}
+{% for s in lk_rows %}
+<div class="lk-card">
+  <div class="lk-h">
+    <a class="code" href="/crm/subscribers/{{s.id}}">{{s.sub_code}}</a>
+    <span class="badge b-{{ {'green':'green','amber':'amber','red':'red','blue':'blue'}.get(s.status_tone,'gray') }}">{{s.status_label}}</span>
+    <span class="cust">{% if has_crm %}<a href="/crm/customers/{{s.customer_id}}">{{s.customer_name}}</a>{% else %}{{s.customer_name}}{% endif %}</span>
+    <span style="color:var(--muted);font-size:12.5px">{{s.customer_code or ''}}</span>
+    <span class="r">
+      {% if s.open_tickets %}<a class="btn btn-ghost btn-sm" href="/ticket/list?q={{s.customer_name|urlencode}}">{{s.open_tickets}} ticket đang mở</a>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="/crm/subscribers/{{s.id}}">Chi tiết thuê bao</a>
+    </span>
+  </div>
+  <div class="lk-b">
+    <div class="lk-sec"><h4>Dịch vụ</h4><div class="lk-kv">
+      <span>Dịch vụ</span><b>{{s.service_name or '—'}}</b>
+      <span>Gói cước</span><b>{{s.package_name or '—'}}</b>
+      <span>Tốc độ</span><b>{{s.bw_domestic or '—'}}{% if s.bw_intl %} · QT {{s.bw_intl}}{% endif %}</b>
+      <span>Công nghệ</span><b>{{s.technology or '—'}}</b>
+      <span>Hợp đồng</span><b>{{s.contract_no or '—'}}</b>
+      <span>Đấu nối</span><b>{{s.activated_at.strftime('%d/%m/%Y') if s.activated_at else '—'}}</b>
+      <span>Địa chỉ</span><b>{{s.install_address or '—'}}</b>
+    </div></div>
+    <div class="lk-sec"><h4>Kết cuối &amp; hạ tầng</h4><div class="lk-kv">
+      <span>POP</span><b>{{s['pop'] or '—'}}</b>
+      <span>Thiết bị kết cuối</span><b class="mono">{{s.infra_device or '—'}}</b>
+      <span>Port</span><b class="mono">{{s.infra_port or '—'}}</b>
+      <span>VLAN</span><b class="mono">{{s.vlan or '—'}}</b>
+      <span>Account</span><b class="mono">{{s.account or '—'}}</b>
+      <span>PPPoE</span><b class="mono">{{s.pppoe_account or '—'}}</b>
+      <span>IP tĩnh</span><b class="mono">{{s.static_ip or '—'}}</b>
+      <span>Tuyến đầu vào</span><b>{{ (s.input_supplier ~ ' · ' ~ s.input_contract_no) if s.input_contract_no else '—' }}</b>
+    </div></div>
+    <div class="lk-sec"><h4>Thiết bị đầu cuối đã lắp ({{s.devices|length}})</h4>
+      {% for d in s.devices %}<div class="lk-dev"><span class="s">{{d.serial}}</span>{% if d.mac %} · <span style="font-family:monospace">{{d.mac}}</span>{% endif %}<br>
+        <span style="color:var(--muted)">{{d.product_name}} · {{ 'Đang lắp' if d.status=='installed' else d.status|vnst }}</span></div>
+      {% else %}<div style="font-size:12.5px;color:var(--muted)">Chưa có thiết bị gắn mã thuê bao này.</div>{% endfor %}
+      <h4 style="margin-top:12px">Liên hệ kỹ thuật</h4>
+      <div style="font-size:12.5px">{{s.tech_contact_name or '—'}}{% if s.tech_contact_phone %} · <a href="tel:{{s.tech_contact_phone}}">{{s.tech_contact_phone}}</a>{% endif %}</div>
+    </div>
+  </div>
+</div>
+{% endfor %}

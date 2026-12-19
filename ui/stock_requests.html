@@ -1,0 +1,33 @@
+{#- Danh sách yêu cầu xuất kho cho Kho (lwt/wms/stock_requests.py) — include trong main.html khi page == 'stock_requests'. -#}
+<div class="page-header">
+  <div class="page-title">📦 Yêu cầu xuất kho <span>/ theo WO kỹ thuật</span></div>
+</div>
+<div style="font-size:11px;color:var(--muted);margin:-8px 0 10px">Kỹ thuật lập yêu cầu theo chủng loại khi nhận WO. Thủ kho bấm <b>Xuất kho</b> để mở phiếu xuất điền sẵn (kho xuất, kho KTV, WO, danh sách cần xuất), chọn serial / cuộn thực tế rồi xuất. Số đã xuất cộng vào yêu cầu.</div>
+<div class="filter-bar" style="display:flex;gap:6px;flex-wrap:wrap">
+  <a class="btn btn-ghost btn-sm{{' active' if sr_tab=='open'}}" href="?tab=open">Chờ xuất ({{sr_open}})</a>
+  <a class="btn btn-ghost btn-sm{{' active' if sr_tab=='done'}}" href="?tab=done">Đã xuất / đóng</a>
+  <a class="btn btn-ghost btn-sm{{' active' if sr_tab=='rejected'}}" href="?tab=rejected">Từ chối / hủy</a>
+  <a class="btn btn-ghost btn-sm{{' active' if sr_tab=='all'}}" href="?tab=all">Tất cả</a>
+</div>
+<div class="table-wrap" style="overflow-x:auto;width:0;min-width:100%"><table>
+  <thead><tr><th>Yêu cầu</th><th>WO / khách hàng</th><th>Kho xuất → nhận</th><th>Vật tư / thiết bị (đã xuất / yêu cầu)</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>{% for r in sr_rows %}{% set stt = sr_status.get(r.status, (r.status,'gray')) %}
+  <tr id="sr{{r.id}}" style="{{'outline:2px solid var(--accent)' if sr_focus == r.id|string}}">
+    <td><b style="font-family:monospace">{{r.req_no}}</b><div style="font-size:10px;color:var(--muted)">{{r.requester or ''}} · {{r.created_at.strftime('%d/%m/%Y %H:%M') if r.created_at}}</div>{% if r.note %}<div style="font-size:11px">{{r.note}}</div>{% endif %}</td>
+    <td style="font-size:12px"><a href="/wms/workorders/{{r.wo_id}}" style="font-family:monospace">{{r.wo_code}}</a><div>{{r.customer_name}}</div><div style="font-size:10px;color:var(--muted)">KTV: {{r.technician_name or '—'}}</div></td>
+    <td style="font-size:12px">{{r.from_wh or '—'}}<div style="color:var(--muted)">→ {{r.to_wh or 'không có kho nhận'}}</div></td>
+    <td style="font-size:12px">{% for l in r.lines %}<div>{{l.code}} — {{l.name}} <b style="color:{{'var(--green)' if l.issued_qty >= l.quantity else 'var(--amber)' if l.issued_qty > 0 else 'inherit'}}">{{'%g'|format(l.issued_qty|float)}}/{{'%g'|format(l.quantity|float)}}</b> {{l.uom}}</div>{% endfor %}
+      {% if r.movements %}<div style="font-size:10px;color:var(--muted);margin-top:3px">Phiếu: {% for m in r.movements %}<span style="font-family:monospace">{{m.doc_no}}</span>{{', ' if not loop.last}}{% endfor %}</div>{% endif %}</td>
+    <td><span class="badge b-{{stt[1]}}">{{stt[0]}}</span>{% if r.reason %}<div style="font-size:10px;color:var(--muted)">{{r.reason}}</div>{% endif %}{% if r.handler %}<div style="font-size:10px;color:var(--muted)">{{r.handler}}</div>{% endif %}</td>
+    <td style="white-space:nowrap">{% if sr_kho and r.status in ('pending','partial') %}
+      <a class="btn btn-primary btn-sm" href="/wms/movements?stock_request={{r.id}}">Xuất kho</a>
+      {% if r.status=='pending' %}<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="srAct({{r.id}},'reject','Lý do từ chối:')">Từ chối</button>
+      {% else %}<button class="btn btn-ghost btn-sm" onclick="srAct({{r.id}},'close','Lý do đóng (phần còn lại không xuất):')">Đóng</button>{% endif %}
+    {% endif %}</td>
+  </tr>{% else %}<tr><td colspan="6" class="empty">Không có yêu cầu</td></tr>{% endfor %}</tbody>
+</table></div>
+<script>
+async function srAct(id,action,label){const reason=prompt(label);if(!reason)return;
+  const r=await api('/wms/api/stock-requests/'+id+'/status',{action,reason});if(!r.ok){toast(r.error||'Lỗi','err');return} location.reload()}
+{% if sr_focus %}try{document.getElementById('sr{{sr_focus}}').scrollIntoView({block:'center'})}catch(e){}{% endif %}
+</script>

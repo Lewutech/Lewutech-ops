@@ -1,0 +1,45 @@
+{
+ "baseDir": "..",
+ "maxImgH": 640,
+ "parts": [
+  {
+   "file": "../quy-trinh-van-hanh.md"
+  }
+ ],
+ "meta": {
+  "version": "2.0",
+  "date": "18/12/2026",
+  "effective": "18/12/2026",
+  "month": "12",
+  "year": "2026",
+  "scope": "Nội bộ Công ty TNHH LewuTech",
+  "owner": "Bộ phận Quản trị hệ thống",
+  "code": "LWT-QT-01",
+  "docType": "BỘ QUY TRÌNH VẬN HÀNH",
+  "title": "QUY TRÌNH VẬN HÀNH TRÊN HỆ THỐNG LEWUTECH OPS",
+  "subtitle": "Mua hàng · Kho · Triển khai · Bảo hành · Sự cố · Kiểm kê · Kế toán · Quản trị · Portal · Thuê bao & cước · Chỉ tiêu kinh doanh",
+  "short": "Bộ quy trình vận hành",
+  "revisions": [
+   [
+    "1.0",
+    "17/11/2026",
+    "Ban hành lần đầu (QT-01 đến QT-10)",
+    ""
+   ],
+   [
+    "2.0",
+    "18/12/2026",
+    "Cập nhật 12/2026: QT-03 (thuê bao khai khi tạo WO KD, nghiệm thu chọn serial thực tế, điều kiện nghiệm thu), QT-02, QT-05, QT-09, QT-10; thêm QT-12 Thuê bao – cước – công nợ, QT-13 Chỉ tiêu & báo cáo kinh doanh",
+    ""
+   ]
+  ],
+  "distribution": [
+   "Ban Giám đốc",
+   "Phòng Kinh doanh",
+   "Phòng Kỹ thuật",
+   "Bộ phận Kho",
+   "Phòng Kế toán",
+   "Bộ phận Quản trị hệ thống (bản gốc)"
+  ]
+ }
+}

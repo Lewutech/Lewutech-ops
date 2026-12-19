@@ -1,0 +1,14 @@
+# Thư viện Python của LewuTech Ops (máy chủ + bộ test). Cài:  pip install -r requirements.txt
+# Phiên bản tối thiểu đã chạy ổn; trên VPS có thể cao hơn.
+Flask>=3.0
+mysql-connector-python>=8.0
+openpyxl>=3.1            # xuất / nhập Excel
+docxtpl>=0.16            # xuất Word hợp đồng, phụ lục (kéo theo python-docx)
+cryptography>=41         # mã hóa mật khẩu SMTP
+gunicorn>=21             # chạy nhiều tiến trình (gunicorn.conf.py)
+
+# Tùy chọn — thiếu thì tính năng tương ứng tự tắt
+firebase-admin>=6        # thông báo đẩy app nhân viên + app khách hàng
+google-auth>=2.20        # sao lưu lên Google Drive
+requests>=2.31           # (google-auth dùng khi tải lên Drive)
+Pillow>=10               # xóa nền trắng logo để đặt trên nền màu chủ đạo (thiếu thì dùng nguyên logo)

@@ -1,0 +1,12 @@
+flowchart TD
+  A([Đề nghị cấp vật tư / theo WO]) --> B["Lập phiếu xuất: kho xuất → kho nhận<br/>quét serial, số lượng, số mét cáp<br/><i>Thủ kho</i>"]
+  B --> C{"Có kho nhận?"}
+  C -- Không --> X["Xuất dùng / tiêu hao / thanh lý<br/>phiếu Đã xác nhận ngay"]
+  C -- Có --> D["Phiếu Đang chuyển<br/>bàn giao hàng"]
+  D --> E{"Bên nhận kiểm đếm"}
+  E -- Đúng --> F["Chấp nhận<br/>cộng tồn kho nhận"]
+  E -- Sai / thiếu --> G["Từ chối + lý do<br/>hàng hoàn về kho xuất"]
+  F --> H([Hoàn tất])
+  G --> B
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class C,E dec;

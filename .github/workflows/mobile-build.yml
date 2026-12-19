@@ -1,0 +1,123 @@
+# Build app di động LewuTech ngay trên GitHub.
+#
+#  • Android: build APK trên máy GitHub (không cần tài khoản Expo), đăng lên
+#    mục Releases của repo -> nhân viên tải file .apk về cài.
+#
+# Android: Actions -> Build app di động. iOS: dùng workflow iOS App Store (macOS).
+name: Build app di động
+
+# Workflow Android; iOS được build riêng bằng workflow iOS App Store (macOS). Chỉ chạy khi bấm tay.
+# Muốn tự build lại khi merge: thêm lại push / pull_request với paths ['mobile/**'].
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  # Máy chủ điền sẵn trên màn hình đăng nhập (Settings → Secrets and variables
+  # → Actions → Variables → MOBILE_SERVER_URL). Để trống thì người dùng tự nhập.
+  SERVER_URL: ${{ vars.MOBILE_SERVER_URL }}
+  VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Kiểm tra mã (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Gắn số phiên bản & máy chủ mặc định
+        run: |
+          VER=$(jq -r .expo.version app.json)
+          jq --arg url "$SERVER_URL" --argjson vc "$VERSION_CODE" \
+             '.expo.android.versionCode=$vc | .expo.ios.buildNumber=($vc|tostring) | .expo.extra.defaultServerUrl=$url' \
+             app.json > app.tmp && mv app.tmp app.json
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "Phiên bản $VER (build $VERSION_CODE), máy chủ mặc định: ${SERVER_URL:-<để trống>}"
+
+      - name: Cấu hình Firebase (thông báo đẩy)
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f google-services.json ]; then echo "Dùng google-services.json trong repo";
+          elif [ -n "$GSJ" ]; then printf '%s' "$GSJ" > google-services.json; echo "Đã ghi google-services.json từ secret";
+          else echo "::warning::Chưa có google-services.json → bản Android này KHÔNG có thông báo đẩy"; fi
+
+      - name: Sinh mã nguồn Android
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Khoá ký APK (nếu có)
+        if: env.HAS_KEYSTORE == 'true'
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -f app/release.keystore ]; then
+            # Ký bằng khoá riêng của công ty (khai báo ở Secrets)
+            cat >> app/build.gradle <<'GRADLE'
+
+          android.signingConfigs { lewu { storeFile file('release.keystore'); storePassword System.getenv('KS_PASS'); keyAlias System.getenv('KS_ALIAS'); keyPassword System.getenv('KEY_PASS') } }
+          android.buildTypes.release.signingConfig = android.signingConfigs.lewu
+          GRADLE
+          fi
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/LewuTech-${APP_VERSION}-b${VERSION_CODE}.apk"
+          ls -la ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LewuTech-android-b${{ github.run_number }}
+          path: mobile/dist/*.apk
+          retention-days: 30
+
+      - name: Đăng lên Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-b${{ github.run_number }}
+          name: LewuTech Mobile ${{ env.APP_VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          files: mobile/dist/*.apk
+          make_latest: true
+          body: |
+            **Android:** tải file `.apk` bên dưới về điện thoại → mở để cài (cho phép "Cài ứng dụng không rõ nguồn" nếu được hỏi).
+            Bản mới cài đè lên bản cũ, không mất đăng nhập.
+
+            Commit: ${{ github.sha }}

@@ -1,0 +1,75 @@
+{
+ "baseDir": "..",
+ "maxImgH": 600,
+ "parts": [
+  {
+   "file": "../README.md",
+   "title": "1. Tổng quan",
+   "dropFrom": "## Mục lục",
+   "dropTo": "## Tóm tắt nhanh"
+  },
+  {
+   "file": "../01-kien-truc.md",
+   "shift": 1
+  },
+  {
+   "file": "../02-trien-khai-van-hanh.md",
+   "shift": 1
+  },
+  {
+   "file": "../03-phan-quyen.md",
+   "shift": 1
+  },
+  {
+   "file": "../04-nghiep-vu.md",
+   "shift": 1
+  },
+  {
+   "file": "../05-api.md",
+   "shift": 1
+  },
+  {
+   "file": "../06-co-so-du-lieu.md",
+   "shift": 1
+  },
+  {
+   "file": "../07-app-di-dong.md",
+   "shift": 1
+  },
+  {
+   "file": "../08-danh-gia-de-xuat.md",
+   "shift": 1
+  },
+  {
+   "file": "../CHANGELOG.md",
+   "title": "9. Lịch sử thay đổi"
+  }
+ ],
+ "meta": {
+  "version": "1.0",
+  "date": "17/11/2026",
+  "effective": "17/11/2026",
+  "month": "11",
+  "year": "2026",
+  "scope": "Hạn chế – Ban Giám đốc, Quản trị hệ thống, Phát triển",
+  "owner": "Bộ phận Quản trị hệ thống",
+  "code": "LWT-TL-01",
+  "docType": "TÀI LIỆU KỸ THUẬT",
+  "title": "HỆ THỐNG QUẢN TRỊ VẬN HÀNH LEWUTECH OPS",
+  "subtitle": "Kiến trúc · Triển khai & vận hành · Phân quyền · Nghiệp vụ · API · Cơ sở dữ liệu · Ứng dụng di động",
+  "short": "Tài liệu kỹ thuật LewuTech Ops",
+  "revisions": [
+   [
+    "1.0",
+    "17/11/2026",
+    "Ban hành lần đầu (đồng bộ mã nguồn sau PR #28)",
+    ""
+   ]
+  ],
+  "distribution": [
+   "Ban Giám đốc",
+   "Bộ phận Quản trị hệ thống (bản gốc)",
+   "Đơn vị phát triển, bảo trì phần mềm"
+  ]
+ }
+}

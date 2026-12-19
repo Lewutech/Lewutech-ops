@@ -1,0 +1,49 @@
+{#- Cấu hình chung › Phân quyền (lwt/system/permissions.py). Biến: perm -#}
+{% if not is_admin %}
+<div class="fx-card">Chỉ Quản trị hệ thống xem và sửa phân quyền.</div>
+{% else %}
+<div class="fx-card" style="margin-bottom:14px">
+  <h3>Module theo vai trò</h3>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Tích để vai trò được dùng module. Người dùng có <b>tùy chỉnh module riêng</b> (Người dùng › Sửa) vẫn theo tùy chỉnh đó. Module <b>Chăm sóc khách hàng</b> gồm Dashboard CSKH, Ticket sự cố, Happy call.</div>
+  <div style="overflow-x:auto;width:0;min-width:100%"><table class="perm-t">
+    <thead><tr><th>Vai trò</th>{% for k, l in perm.modules %}<th>{{l}}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in perm.roles %}<tr><td>{{r|vnl}}</td>
+      {% for k, l in perm.modules %}<td><input type="checkbox" class="pm-mod" data-r="{{r}}" data-m="{{k}}" {{'checked' if k in perm.role_modules.get(r, []) }} {{'disabled' if r=='admin'}}></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+<div class="fx-card">
+  <h3>Chức năng Chăm sóc khách hàng</h3>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Ai được làm gì trong module Chăm sóc khách hàng. Chỉ áp dụng cho người đã có module này; Quản trị luôn có mọi quyền; tài khoản Chỉ xem chỉ xem.</div>
+  <div style="overflow-x:auto;width:0;min-width:100%"><table class="perm-t">
+    <thead><tr><th>Chức năng</th>{% for r in perm.roles if r != 'admin' %}<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:110px;white-space:nowrap">{{r|vnl}}</th>{% endfor %}</tr></thead>
+    <tbody>{% for k, l, desc, d in perm.funcs %}<tr><td><b>{{l}}</b><div style="font-size:11px;color:var(--muted)">{{desc}}</div></td>
+      {% for r in perm.roles if r != 'admin' %}<td><input type="checkbox" class="pm-ck" data-f="{{k}}" data-r="{{r}}" {{'checked' if r in perm.cskh.get(k, []) }}></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+<div class="fx-card" style="margin-top:14px">
+  <h3>Chức năng Thuê bao</h3>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Ai được xem / tra cứu, tạo và khai báo mã, sửa thông tin thuê bao. Kinh doanh chỉ làm với khách hàng mình phụ trách. Kỹ thuật chỉ nghiệm thu được khi dịch vụ đã có mã thuê bao do Kinh doanh khai báo. Quản trị luôn có mọi quyền; tài khoản Chỉ xem chỉ xem.</div>
+  <div style="overflow-x:auto;width:0;min-width:100%"><table class="perm-t">
+    <thead><tr><th>Chức năng</th>{% for r in perm.roles if r != 'admin' %}<th style="writing-mode:vertical-rl;transform:rotate(180deg);height:110px;white-space:nowrap">{{r|vnl}}</th>{% endfor %}</tr></thead>
+    <tbody>{% for k, l, desc, d in perm.sub_funcs %}<tr><td><b>{{l}}</b><div style="font-size:11px;color:var(--muted)">{{desc}}</div></td>
+      {% for r in perm.roles if r != 'admin' %}<td><input type="checkbox" class="pm-sb" data-f="{{k}}" data-r="{{r}}" {{'checked' if r in perm.sub.get(k, []) }}></td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="btn btn-primary" onclick="permSave()">💾 Lưu phân quyền</button>
+    <button class="btn btn-ghost" onclick="permReset()">↺ Khôi phục mặc định</button>
+  </div>
+  <div style="font-size:11px;color:var(--muted);margin-top:6px">Áp dụng cho mọi người trong vòng 30 giây, không cần khởi động lại. Người đang mở trang cần tải lại để thấy menu / nút thay đổi.</div>
+</div>
+<style>.perm-t th,.perm-t td{text-align:center;font-size:12px;padding:6px 8px}.perm-t td:first-child,.perm-t th:first-child{text-align:left;min-width:160px}</style>
+<script>
+async function permSave(){
+  const rm={},ck={},sb={};
+  document.querySelectorAll('.pm-sb').forEach(x=>{(sb[x.dataset.f]=sb[x.dataset.f]||[]);if(x.checked)sb[x.dataset.f].push(x.dataset.r)});
+  document.querySelectorAll('.pm-mod').forEach(x=>{(rm[x.dataset.r]=rm[x.dataset.r]||[]);if(x.checked)rm[x.dataset.r].push(x.dataset.m)});
+  document.querySelectorAll('.pm-ck').forEach(x=>{(ck[x.dataset.f]=ck[x.dataset.f]||[]);if(x.checked)ck[x.dataset.f].push(x.dataset.r)});
+  const r=await api('/wms/api/site/permissions',{role_modules:rm,cskh:ck,sub:sb});
+  if(!r.ok){toast(r.error||'Lỗi','err');return} toast('Đã lưu phân quyền','ok');
+}
+async function permReset(){if(!confirm('Khôi phục phân quyền mặc định?'))return;const r=await api('/wms/api/site/permissions/reset',{});if(!r.ok){toast(r.error||'Lỗi','err');return} location.reload()}
+</script>
+{% endif %}

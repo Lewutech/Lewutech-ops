@@ -1,0 +1,14 @@
+flowchart TD
+  A([Nhu cầu mua hàng]) --> B["Lập PR<br/><i>Bộ phận / Thủ kho</i>"]
+  B --> C{"BGĐ duyệt PR?"}
+  C -- Từ chối --> Z([Kết thúc, báo người lập])
+  C -- Duyệt --> D["Chuyển PR → PO, xác nhận PO<br/><i>Mua hàng / TKT</i>"]
+  D --> E["Nhận hàng, đối chiếu PO<br/><i>Thủ kho tổng</i>"]
+  E --> F{"Hàng đạt?"}
+  F -- Không đạt --> R["Trả hàng NCC<br/><i>phiếu xuất trả</i>"]
+  F -- Đạt --> G["Nhập kho theo PO<br/>quét serial, số lô"]
+  G --> H["Lập & xác minh hóa đơn NCC<br/><i>Kế toán</i>"]
+  H --> I["Duyệt hóa đơn → Thanh toán<br/><i>BGĐ / Kế toán</i>"]
+  I --> J([Hoàn tất – công nợ cập nhật])
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class C,F dec;

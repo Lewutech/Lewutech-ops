@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "18941788530",
+    "project_id": "lewutech-f123d",
+    "storage_bucket": "lewutech-f123d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:18941788530:android:83532cbfc5a9c24a4d1deb",
+        "android_client_info": {
+          "package_name": "vn.lewutech.ops"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD20RDJcfrmzdo71NMe2Qg84agaSBLCFqc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

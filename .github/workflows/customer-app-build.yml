@@ -1,0 +1,127 @@
+# Build app khách hàng "LewuTech CSKH" (customer-app/) ngay trên GitHub.
+#
+#  • Android: build APK, đăng lên Releases (tag cskh-bN). Repo là private nên khách KHÔNG tải được từ đây:
+#    quản trị tải file .apk về rồi đưa lên web: Cấu hình chung › App khách hàng → khách tải tại <portal>/portal/app.
+#
+# Android: Actions → Build app khách hàng. iOS: dùng workflow iOS App Store (macOS).
+name: Build app khách hàng
+
+# Workflow Android; iOS được build riêng bằng workflow iOS App Store (macOS). Chỉ chạy khi bấm tay.
+# Muốn tự build lại khi merge: thêm lại push / pull_request với paths ['customer-app/**'].
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: customer-app-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: customer-app
+
+env:
+  # Máy chủ portal của app (Settings → Secrets and variables → Actions → Variables → CUSTOMER_SERVER_URL).
+  # Để trống thì dùng giá trị trong app.json (https://cskh.lewutech.vn).
+  SERVER_URL: ${{ vars.CUSTOMER_SERVER_URL }}
+  VERSION_CODE: ${{ github.run_number }}
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: customer-app/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Kiểm tra mã (TypeScript)
+        run: npx tsc --noEmit
+
+      - name: Gắn số phiên bản & máy chủ
+        run: |
+          VER=$(jq -r .expo.version app.json)
+          jq --argjson vc "$VERSION_CODE" '.expo.android.versionCode=$vc | .expo.ios.buildNumber=($vc|tostring)' app.json > app.tmp && mv app.tmp app.json
+          if [ -n "$SERVER_URL" ]; then
+            jq --arg url "$SERVER_URL" '.expo.extra.defaultServerUrl=$url' app.json > app.tmp && mv app.tmp app.json
+          fi
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "Phiên bản $VER (build $VERSION_CODE), máy chủ: $(jq -r .expo.extra.defaultServerUrl app.json)"
+
+      - name: Cấu hình Firebase (thông báo đẩy)
+        env:
+          GSJ: ${{ secrets.CUSTOMER_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f google-services.json ]; then echo "Dùng google-services.json trong repo";
+          elif [ -n "$GSJ" ]; then printf '%s' "$GSJ" > google-services.json; echo "Đã ghi google-services.json từ secret";
+          else echo "::warning::Chưa có secret CUSTOMER_GOOGLE_SERVICES_JSON → bản Android này KHÔNG có thông báo đẩy"; fi
+          if [ -f google-services.json ] && ! grep -q '"vn.lewutech.cskh"' google-services.json; then
+            echo "::error::google-services.json không có app vn.lewutech.cskh — thêm Android app này vào dự án Firebase rồi tải lại file"; exit 1
+          fi
+
+      - name: Sinh mã nguồn Android
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Khoá ký APK (nếu có)
+        if: env.HAS_KEYSTORE == 'true'
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+
+      - name: Build APK
+        working-directory: customer-app/android
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -f app/release.keystore ]; then
+            cat >> app/build.gradle <<'GRADLE'
+
+          android.signingConfigs { lewu { storeFile file('release.keystore'); storePassword System.getenv('KS_PASS'); keyAlias System.getenv('KS_ALIAS'); keyPassword System.getenv('KEY_PASS') } }
+          android.buildTypes.release.signingConfig = android.signingConfigs.lewu
+          GRADLE
+          fi
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk "../dist/LewuTech-CSKH-${APP_VERSION}-b${VERSION_CODE}.apk"
+          ls -la ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LewuTech-CSKH-android-b${{ github.run_number }}
+          path: customer-app/dist/*.apk
+          retention-days: 30
+
+      - name: Đăng lên Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cskh-b${{ github.run_number }}
+          name: LewuTech CSKH ${{ env.APP_VERSION }} (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          files: customer-app/dist/*.apk
+          make_latest: false
+          body: |
+            App **khách hàng** (portal CSKH). Repo private → khách không tải được ở đây.
+            Phát hành cho khách: tải file `.apk` bên dưới → web nội bộ **Cấu hình chung › App khách hàng** → Phát hành.
+            Khách tải tại `<địa chỉ portal>/portal/app` hoặc nút "Tải app Android" trên trang chủ portal.
+
+            Commit: ${{ github.sha }}

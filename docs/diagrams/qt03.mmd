@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph KD["Kinh doanh"]
+    direction TB
+    A([KH có nhu cầu]) --> B["Báo giá: địa điểm,<br/>hình thức tính cước"]
+    B --> C{"QLKD/BGĐ<br/>duyệt"}
+    C -- Từ chối --> B
+    C -- Duyệt --> D["Gửi KH → KH chấp nhận"]
+    D --> E["Hợp đồng + PL01:<br/>duyệt, ký, Hiệu lực"]
+    E --> F["WO kinh doanh:<br/>mã thuê bao, dòng DV HĐ,<br/>Có / Không thiết bị"]
+  end
+  subgraph KT["Kỹ thuật – Kho"]
+    direction TB
+    G["Hệ thống: WO kỹ thuật<br/>+ thuê bao Chờ đấu nối"] --> H["Gán KTV · Yêu cầu xuất kho<br/>→ kho xuất, KTV nhận"]
+    H --> I["Thi công: ảnh hiện trường,<br/>biên bản bàn giao"]
+    I --> J{"Đủ điều kiện<br/>nghiệm thu?"}
+    J -- "Chưa" --> H
+    J -- Đủ --> K["Nghiệm thu: chọn serial<br/>thực tế, thông số<br/>kỹ thuật, vật tư"]
+    K --> L["WO hoàn thành · thuê bao<br/>Đang hoạt động"]
+    L --> M([Happy call → Đã đóng])
+  end
+  F --> G
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class C,J dec;

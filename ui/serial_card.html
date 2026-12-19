@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+{#- Quét tem QR bằng camera điện thoại → thông tin thiết bị (lwt/wms/labels.py, /wms/s/<serial>). -#}
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ sn or code }} · {{ brand.company_short or 'LewuTech' }}</title>
+<link rel="stylesheet" href="/wms/assets/theme.css?v=8">
+<style>
+body{background:var(--bg);font-family:var(--font,system-ui,sans-serif);color:var(--text);margin:0}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:13px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
+.row:first-of-type{border-top:0}
+.row span:first-child{color:var(--muted)}
+.row b{text-align:right;word-break:break-all}
+.mono{font-family:var(--mono,monospace)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--accent-l,#EAF1FD);color:var(--accent)}
+.mv{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;text-decoration:none;color:inherit}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns a{flex:1;min-width:140px;text-align:center;padding:10px 12px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+.btns a.ghost{background:var(--surface2,#F2F4F7);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  {% if si %}
+  <div class="card">
+    <h1>{{ si.product_name }}</h1>
+    <div class="sub">{{ si.product_code }}</div>
+    <div style="margin:10px 0 4px"><span class="badge">{{ status_label.get(si.status, si.status) }}</span></div>
+    <div class="row"><span>Serial</span><b class="mono">{{ si.serial }}</b></div>
+    {% if si.mac %}<div class="row"><span>MAC</span><b class="mono">{{ si.mac }}</b></div>{% endif %}
+    <div class="row"><span>Kho</span><b>{{ si.warehouse_name or '—' }}</b></div>
+    {% if si.technician_name %}<div class="row"><span>KTV giữ / lắp</span><b>{{ si.technician_name }}</b></div>{% endif %}
+    {% if si.subscriber_id %}<div class="row"><span>Thuê bao</span><b>{{ si.subscriber_id }}</b></div>{% endif %}
+    {% if si.contract_id %}<div class="row"><span>Hợp đồng</span><b>{{ si.contract_id }}</b></div>{% endif %}
+    <div class="row"><span>Ngày nhập</span><b>{{ (si.inbound_at or si.created_at).strftime('%d/%m/%Y') if (si.inbound_at or si.created_at) else '—' }}</b></div>
+    {% if si.warranty_until %}<div class="row"><span>Bảo hành đến</span><b>{{ si.warranty_until.strftime('%d/%m/%Y') }}</b></div>{% endif %}
+  </div>
+  {% if open_st %}
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:8px">Phiếu kiểm kê đang mở ở kho này</div>
+    <div class="btns">{% for s in open_st %}<a href="/wms/stocktakes/{{ s.id }}">📋 {{ s.st_no }}</a>{% endfor %}</div>
+    <div class="sub" style="margin-top:8px">Để ghi nhận khi kiểm kê: mở phiếu trên app LewuTech › Quét liên tục bằng camera (quét chính tem này).</div>
+  </div>
+  {% endif %}
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:4px">Lịch sử phiếu</div>
+    {% for m in moves %}<a class="mv" href="/wms/movements?q={{ m.doc_no }}"><span><b>{{ m.doc_no }}</b><br><span class="sub">{{ m.from_wh or '—' }} → {{ m.to_wh or '—' }}</span></span><span class="sub">{{ m.created_at.strftime('%d/%m/%Y') if m.created_at else '' }}</span></a>{% else %}<div class="sub">Chưa có phiếu nào.</div>{% endfor %}
+  </div>
+  <div class="btns">
+    <a href="/wms/labels?serial_ids={{ si.id }}">🏷 In lại tem</a>
+    <a class="ghost" href="/wms/stock?product_id={{ si.product_id if si.product_id is defined else '' }}">Tồn kho</a>
+    <a class="ghost" href="/home">Trang chủ</a>
+  </div>
+  {% else %}
+  <div class="card">
+    <h1>Không tìm thấy thiết bị</h1>
+    <div class="sub" style="margin-top:6px">Mã quét được: <span class="mono">{{ code }}</span>{% if not sn %} — không đúng định dạng serial{% endif %}.</div>
+  </div>
+  <div class="btns"><a href="/home">Trang chủ</a></div>
+  {% endif %}
+</div>
+</body>
+</html>

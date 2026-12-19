@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="{{theme}}" data-accent="{{accent}}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>LewuTech Ticket</title>
+
+<style>
+:root{
+  --bg:#F0F2F5;--surface:#FFFFFF;--surface2:#F8F9FA;--border:#E4E6EA;
+  --text:#1C1E21;--text2:#444950;--muted:#65676B;--dim:#9DA3AE;
+  --accent:#1877F2;--accent-l:#E7F3FF;--accent-d:#1558B0;
+  --green:#2D9A2D;--green-l:#EBF9EB;--red:#D63333;--red-l:#FFEAEA;
+  --amber:#C97C00;--amber-l:#FFF8E6;--teal:#0077B6;--teal-l:#E6F4FB;
+  --purple:#6B4EFF;--purple-l:#F0ECFF;
+  --sidebar-w:240px;--header-h:0px;
+  --sh:0 2px 8px rgba(0,0,0,.08);--sh2:0 4px 16px rgba(0,0,0,.12);
+  --r:8px;--r2:12px;--r3:16px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased;display:flex;min-height:100vh}
+
+/* ── SIDEBAR ── */
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;overflow-y:auto;overflow-x:hidden;z-index:100;box-shadow:2px 0 8px rgba(0,0,0,.04);transition:transform .18s ease}
+body.nav-collapsed .sidebar{transform:translateX(-100%)}
+body.nav-collapsed .app-layout{margin-left:0}
+.nav-collapse-btn{color:var(--muted);background:none;border:1px solid var(--border);border-radius:6px;width:22px;height:22px;font-size:12px;cursor:pointer;flex-shrink:0}
+.nav-collapse-btn:hover{color:var(--text);background:var(--surface2)}
+.nav-expand-btn{display:none;position:fixed;top:14px;left:14px;z-index:200;width:32px;height:32px;border-radius:8px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--sh);cursor:pointer;font-size:15px;color:var(--text2);align-items:center;justify-content:center}
+body.nav-collapsed .nav-expand-btn{display:flex}
+.card-toggle-arrow{font-size:10px;color:var(--muted);transition:transform .15s}
+
+.sidebar-brand{display:flex;align-items:center;gap:10px;padding:20px 16px 16px;border-bottom:1px solid var(--border)}
+.brand-logo{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),#9333EA);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff;flex-shrink:0}
+.brand-name{font-weight:800;font-size:13px;color:var(--text);letter-spacing:.02em}
+.brand-sub{font-size:10px;color:var(--muted);margin-top:1px}
+
+.sidebar-user{display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.su-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#9333EA);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;flex-shrink:0}
+.su-info{flex:1;min-width:0}
+.su-name{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.su-role{font-size:10px;color:var(--muted);text-transform:capitalize}
+.su-logout{color:var(--muted);text-decoration:none;font-size:10px;font-weight:600;padding:3px 8px;border:1px solid var(--border);border-radius:6px;transition:all .15s;flex-shrink:0;letter-spacing:.02em}
+.su-logout:hover{color:var(--red);background:var(--red-l)}
+
+.nav-section{padding:16px 16px 4px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.nav-section:hover{color:var(--text2)}
+.nav-section-arrow{font-size:9px;transition:transform .15s;flex-shrink:0}
+.nav-item.nsec-hidden{display:none}
+.nav-item{display:flex;align-items:center;gap:0;padding:8px 16px;font-size:13px;font-weight:500;color:var(--text2);text-decoration:none;transition:all .1s;border-radius:0;position:relative}
+.nav-item .ni{color:var(--dim);margin-right:10px;font-size:8px;transition:all .1s}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item:hover .ni{color:var(--accent)}
+.nav-item.active{background:var(--accent-l);color:var(--accent);font-weight:600}
+.nav-item.active .ni{color:var(--accent)}
+.nav-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);border-radius:0 3px 3px 0}
+
+/* ── MAIN ── */
+.app-layout{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh}
+.main{flex:1;padding:20px 24px;background:var(--bg)}
+
+/* ── PAGE HEADER ── */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.page-title{font-size:22px;font-weight:800;color:var(--text);letter-spacing:-.03em;line-height:1.2}
+.page-title .pt-sub{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:2px;letter-spacing:0}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* ── BUTTONS ── */
+.btn{padding:8px 16px;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-family:inherit;letter-spacing:-.01em;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 1px 3px rgba(24,119,242,.3)}
+.btn-primary:hover{background:var(--accent-d)}
+.btn-success{background:var(--green);color:#fff}
+.btn-success:hover{background:#237023}
+.btn-warning{background:var(--amber);color:#fff}
+.btn-warning:hover{background:#A66700}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#B02828}
+.btn-ghost{background:var(--surface);color:var(--text2);border:1px solid var(--border);box-shadow:var(--sh)}
+.btn-ghost:hover{background:var(--surface2)}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-teal:hover{background:#005C8E}
+.btn-purple{background:var(--purple);color:#fff}
+.btn-purple:hover{background:#5239CC}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:6px}
+
+/* ── STATS ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:16px 18px;box-shadow:var(--sh);transition:box-shadow .2s,transform .2s;cursor:default}
+.stat:hover{box-shadow:var(--sh2);transform:translateY(-1px)}
+.stat-icon{font-size:24px;margin-bottom:8px;display:block}
+.stat-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.stat-val{font-size:34px;font-weight:800;letter-spacing:-.06em;line-height:1}
+.stat-sub{font-size:11px;color:var(--dim);margin-top:4px}
+.s-blue{border-top:3px solid var(--accent)}.s-green{border-top:3px solid var(--green)}.s-red{border-top:3px solid var(--red)}.s-amber{border-top:3px solid var(--amber)}.s-teal{border-top:3px solid var(--teal)}.s-purple{border-top:3px solid var(--purple)}
+.blue{color:var(--accent)}.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}.teal{color:var(--teal)}.purple{color:var(--purple)}
+
+/* ── CARD / TABLE ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:16px;box-shadow:var(--sh)}
+.card-header{padding:14px 18px;font-size:13.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface)}
+.card-sub{font-size:11px;color:var(--muted);font-weight:400}
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:16px;box-shadow:var(--sh)}
+.table-header{padding:14px 18px;font-size:13.5px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.th-sub{font-size:11px;color:var(--muted);font-weight:400}
+table{width:100%;border-collapse:collapse}
+thead{background:var(--surface2)}
+th{padding:10px 16px;text-align:left;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid var(--border)}
+td{padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;color:var(--text2)}
+tr:last-child td{border-bottom:none}
+tbody tr{transition:background .08s}
+tbody tr:hover td{background:var(--surface2)}
+.empty{text-align:center;padding:40px;color:var(--dim);font-size:13px}
+
+/* ── BADGES ── */
+.badge{font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:20px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;letter-spacing:-.01em}
+.b-green{background:var(--green-l);color:#1A6B1A}
+.b-blue{background:var(--accent-l);color:var(--accent-d)}
+.b-red{background:var(--red-l);color:#B02828}
+.b-amber{background:var(--amber-l);color:#8A5500}
+.b-purple{background:var(--purple-l);color:#5239CC}
+.b-teal{background:var(--teal-l);color:#005C8E}
+.b-gray{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+
+/* ── FILTER ── */
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:flex-end}
+.fi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);color:var(--text);padding:8px 12px;font-size:13px;outline:none;font-family:inherit;transition:all .15s;box-shadow:var(--sh)}
+.fi:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(24,119,242,.15)}
+
+/* ── GRID ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.grid-4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:500;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:var(--r3);padding:28px;width:520px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.2);max-height:92vh;overflow-y:auto;animation:mIn .18s ease}
+.modal-lg{width:700px}.modal-xl{width:880px}
+@keyframes mIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal-title{font-size:17px;font-weight:800;color:var(--text);margin-bottom:4px;letter-spacing:-.02em}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:20px;line-height:1.6}
+.mf{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.ml{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;display:block;margin-bottom:5px}
+.mi{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);color:var(--text);padding:9px 12px;font-size:13.5px;outline:none;width:100%;font-family:inherit;transition:all .15s}
+.mi:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(24,119,242,.15);background:var(--surface)}
+textarea.mi{min-height:90px;resize:vertical;line-height:1.6}
+.modal-actions{display:flex;gap:8px;margin-top:20px;justify-content:flex-end;padding-top:18px;border-top:1px solid var(--border)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;padding:12px 18px;border-radius:var(--r2);font-size:13px;font-weight:600;opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:9999;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.2);transform:translateY(10px)}
+.toast.show{opacity:1;transform:translateY(0)}
+.tok{background:var(--green);color:#fff}.terr{background:var(--red);color:#fff}.tinfo{background:var(--accent);color:#fff}
+
+/* ── MISC ── */
+.err-bar{background:var(--red-l);border:1px solid rgba(214,51,51,.2);border-radius:var(--r);padding:12px 16px;color:#B02828;font-size:13px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.acts{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.detail-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:18px;box-shadow:var(--sh)}
+.detail-card-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.detail-row{display:flex;justify-content:space-between;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px;gap:12px}
+.detail-row:last-child{border-bottom:none}
+.detail-label{color:var(--muted);font-weight:500;flex-shrink:0;min-width:110px}
+.detail-value{color:var(--text2);font-weight:500;text-align:right;flex:1}
+.info-box{border-radius:var(--r);padding:11px 14px;font-size:13px;margin-bottom:14px;border:1px solid;line-height:1.6}
+.info-blue{background:var(--accent-l);border-color:rgba(24,119,242,.2);color:var(--accent-d)}
+.info-amber{background:var(--amber-l);border-color:rgba(201,124,0,.2);color:#8A5500}
+.info-green{background:var(--green-l);border-color:rgba(45,154,45,.2);color:#1A6B1A}
+.info-red{background:var(--red-l);border-color:rgba(214,51,51,.2);color:#B02828}
+.upload-zone{border:2px dashed var(--border);border-radius:var(--r);padding:24px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;transition:all .15s;background:var(--surface2)}
+.upload-zone:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-l)}
+.import-result{margin-top:10px;font-size:12.5px;padding:8px 12px;border-radius:var(--r);font-weight:500}
+.ir-ok{background:var(--green-l);color:#1A6B1A}.ir-err{background:var(--red-l);color:#B02828}
+/* Ticket specific */
+.priority-p1 td:first-child{border-left:3px solid var(--red)}
+.priority-p2 td:first-child{border-left:3px solid var(--amber)}
+.priority-p3 td:first-child{border-left:3px solid var(--accent)}
+.priority-p4 td:first-child{border-left:3px solid var(--dim)}
+.sla-breach{color:var(--red);font-weight:700;font-size:11px;animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+/* Ticket log */
+.log-item{padding:14px 18px;border-bottom:1px solid var(--border)}
+.log-item:last-child{border-bottom:none}
+.log-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;margin-right:8px;text-transform:uppercase}
+.log-note{background:var(--surface2);color:var(--muted)}
+.log-remote{background:var(--teal-l);color:#005C8E}
+.log-onsite{background:var(--amber-l);color:#8A5500}
+.log-resolved{background:var(--green-l);color:#1A6B1A}
+.log-created{background:var(--accent-l);color:var(--accent-d)}
+.log-assigned{background:var(--purple-l);color:#5239CC}
+.log-closed{background:var(--green-l);color:#1A6B1A}
+.log-escalated{background:var(--red-l);color:#B02828}
+.log-customer_reply{background:var(--amber-l);color:#8A5500}
+/* Ticket layout */
+.ticket-layout{display:grid;grid-template-columns:1fr 340px;gap:16px}
+/* Serial tags */
+.serial-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.serial-tag{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 10px;font-size:11px;font-family:monospace;display:flex;align-items:center;gap:5px;font-weight:500}
+.serial-tag button{background:none;border:none;color:var(--red);cursor:pointer;font-size:13px;padding:0;line-height:1}
+/* Scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+<link rel="stylesheet" href="/wms/assets/theme.css?v=13">
+{% if accent %}<style>:root[data-theme]{--accent:{{accent}};--accent-l:color-mix(in srgb, {{accent}} 14%, var(--surface));--accent-d:color-mix(in srgb, {{accent}} 70%, black)}</style>{% endif %}
+</head><body>
+
+
+{% set active_module = 'ticket' %}
+<button class="nav-expand-btn" onclick="toggleSidebar()" title="Hiện menu">☰</button>
+{% include "nav.html" %}
+
+<!-- hotfix80: Chuong Thong bao dung chung WMS+CRM. Widget tu than (position:fixed),
+     khong dung den nav.html (noi dung thuc te chua xac dinh trong sandbox nay),
+     nen hien thi dung bat ke cau truc nav.html tren production la gi. -->
+<div id="notifBell" class="no-print" style="position:fixed;top:14px;right:18px;z-index:9999;">
+  <button onclick="notifToggle()" title="Thông báo"
+    style="position:relative;width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#ddd);
+    background:var(--card,#fff);cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.18);">
+    🔔
+    <span id="notifBadge" style="display:none;position:absolute;top:-4px;right:-4px;background:#e53935;color:#fff;
+      font-size:11px;font-weight:600;line-height:1;border-radius:9px;min-width:18px;height:18px;padding:0 4px;
+      display:flex;align-items:center;justify-content:center;">0</span>
+  </button>
+  <div id="notifPanel" style="display:none;position:absolute;top:48px;right:0;width:360px;max-height:440px;
+    overflow-y:auto;background:var(--card,#fff);border:1px solid var(--border,#ddd);border-radius:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.15);">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border,#eee);">
+      <strong style="font-size:14px;">Thông báo</strong>
+      <a href="javascript:void(0)" onclick="notifMarkAllRead()" style="font-size:12px;">Đánh dấu đã đọc tất cả</a>
+    </div>
+    <div id="notifList" style="padding:4px 0;">
+      <div style="padding:16px;text-align:center;color:var(--muted,#999);font-size:13px;">Đang tải...</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var notifPollTimer = null;
+  window.notifToggle = function(){
+    var p = document.getElementById('notifPanel');
+    if (!p) return;
+    var show = p.style.display === 'none';
+    p.style.display = show ? 'block' : 'none';
+    if (show) notifLoad();
+  };
+  document.addEventListener('click', function(e){
+    var wrap = document.getElementById('notifBell');
+    var panel = document.getElementById('notifPanel');
+    if (!wrap || !panel || panel.style.display === 'none') return;
+    if (!wrap.contains(e.target)) panel.style.display = 'none';
+  });
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function timeAgo(iso){
+    if (!iso) return '';
+    return esc(iso);
+  }
+  window.notifLoad = function(){
+    fetch('/api/notifications').then(function(r){return r.json();}).then(function(data){
+      if (!data || !data.ok) return;
+      var badge = document.getElementById('notifBadge');
+      if (badge){
+        if (data.unread_count > 0){
+          badge.style.display = 'flex';
+          badge.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+      var list = document.getElementById('notifList');
+      if (!list) return;
+      if (!data.items || data.items.length === 0){
+        list.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted,#999);font-size:13px;">Không có thông báo</div>';
+        return;
+      }
+      list.innerHTML = data.items.map(function(it){
+        var unread = !it.is_read;
+        return '<div onclick="notifClick(\'' + esc(it.id) + '\',\'' + esc(it.link_url||'') + '\')" '
+          + 'style="padding:10px 14px;border-bottom:1px solid var(--border,#f0f0f0);cursor:pointer;'
+          + (unread ? 'background:rgba(33,150,243,.07);' : '') + '">'
+          + '<div style="font-size:13px;font-weight:' + (unread?'600':'400') + ';">' + esc(it.title) + '</div>'
+          + (it.message ? '<div style="font-size:12px;color:var(--muted,#888);margin-top:2px;">' + esc(it.message) + '</div>' : '')
+          + (it.created_at ? '<div style="font-size:11px;color:var(--muted,#aaa);margin-top:2px;">' + timeAgo(it.created_at) + '</div>' : '')
+          + '</div>';
+      }).join('');
+    }).catch(function(){});
+  };
+  window.notifClick = function(id, url){
+    fetch('/api/notifications/' + encodeURIComponent(id) + '/read', {method:'POST'})
+      .catch(function(){})
+      .then(function(){ notifLoad(); if (url) window.location.href = url; });
+  };
+  window.notifMarkAllRead = function(){
+    fetch('/api/notifications/read-all', {method:'POST'}).then(function(){ notifLoad(); }).catch(function(){});
+  };
+  notifLoad();
+  notifPollTimer = setInterval(notifLoad, 30000);
+})();
+</script>
+
+<!-- hotfix85: Doi theme Sang/Toi + mau accent tuy chinh. Widget tu than
+     (position:fixed), dat canh chuong thong bao (notifBell, hotfix80) voi
+     khoang cach 8px de khong chong lan (chuong chiem right:18..58px). -->
+<div id="themeSwitcher" class="no-print" style="position:fixed;top:14px;right:66px;z-index:9999;">
+  <button onclick="themeSwitcherToggle()" title="Giao diện"
+    style="width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#ddd);
+    background:var(--card,#fff);cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 10px rgba(0,0,0,.18);">🎨</button>
+  <div id="themePanel" style="display:none;position:absolute;top:48px;right:0;width:230px;
+    background:var(--card,#fff);border:1px solid var(--border,#ddd);border-radius:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px;">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Giao diện</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button id="themeBtnLight" onclick="setThemeMode('light')" style="flex:1;padding:7px 0;border-radius:8px;border:1px solid var(--border,#ddd);background:transparent;cursor:pointer;font-size:12px;">☀ Sáng</button>
+      <button id="themeBtnDark" onclick="setThemeMode('dark')" style="flex:1;padding:7px 0;border-radius:8px;border:1px solid var(--border,#ddd);background:transparent;cursor:pointer;font-size:12px;">🌙 Tối</button>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--muted,#888);margin-bottom:6px;">Màu chủ đạo</div>
+    <div id="accentSwatches" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;"></div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <input type="color" id="accentPicker" value="#1877F2" onchange="setAccentColor(this.value)"
+        style="width:34px;height:28px;padding:0;border:1px solid var(--border,#ddd);border-radius:6px;cursor:pointer;background:transparent;">
+      <a href="javascript:void(0)" onclick="resetAccentColor()" style="font-size:12px;">↺ Mặc định</a>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var ACCENT_PRESETS = ['#1877F2','#2D9A2D','#D63333','#C97C00','#6B4EFF','#0077B6','#E91E8C','#374151'];
+  window.themeSwitcherToggle = function(){
+    var p = document.getElementById('themePanel');
+    if (!p) return;
+    p.style.display = (p.style.display === 'none') ? 'block' : 'none';
+  };
+  document.addEventListener('click', function(e){
+    var wrap = document.getElementById('themeSwitcher');
+    var panel = document.getElementById('themePanel');
+    if (!wrap || !panel || panel.style.display === 'none') return;
+    if (!wrap.contains(e.target)) panel.style.display = 'none';
+  });
+  function applyAccentVars(hex){
+    var h = document.documentElement;
+    if (hex){
+      h.style.setProperty('--accent', hex);
+      h.style.setProperty('--accent-l', 'color-mix(in srgb, ' + hex + ' 14%, var(--surface))');
+      h.style.setProperty('--accent-d', 'color-mix(in srgb, ' + hex + ' 70%, black)');
+    } else {
+      h.style.removeProperty('--accent');
+      h.style.removeProperty('--accent-l');
+      h.style.removeProperty('--accent-d');
+    }
+  }
+  function currentTheme(){
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+  function saveTheme(theme, accent){
+    fetch('/wms/api/theme', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({theme: theme, accent: (accent === undefined ? (localStorage.getItem('lwt-wms-accent') || '') : accent)})
+    }).catch(function(){});
+  }
+  window.setThemeMode = function(mode){
+    document.documentElement.setAttribute('data-theme', mode);
+    localStorage.setItem('lwt-wms-theme', mode);
+    var btn = document.getElementById('themeBtn');
+    if (btn) btn.textContent = mode === 'dark' ? '☀' : '🌙';
+    saveTheme(mode);
+    highlightThemeBtns();
+  };
+  window.setAccentColor = function(hex){
+    applyAccentVars(hex);
+    localStorage.setItem('lwt-wms-accent', hex);
+    saveTheme(currentTheme(), hex);
+    highlightSwatches(hex);
+  };
+  window.resetAccentColor = function(){
+    applyAccentVars('');
+    localStorage.removeItem('lwt-wms-accent');
+    saveTheme(currentTheme(), '');
+    highlightSwatches('');
+  };
+  function highlightThemeBtns(){
+    var t = currentTheme();
+    var bl = document.getElementById('themeBtnLight'), bd = document.getElementById('themeBtnDark');
+    if (bl) bl.style.background = (t === 'light') ? 'var(--accent-l,#E7F3FF)' : 'transparent';
+    if (bd) bd.style.background = (t === 'dark') ? 'var(--accent-l,#E7F3FF)' : 'transparent';
+  }
+  function highlightSwatches(hex){
+    document.querySelectorAll('.accent-swatch').forEach(function(s){
+      s.style.outline = (hex && s.getAttribute('data-c').toLowerCase() === String(hex).toLowerCase()) ? '2px solid var(--text,#333)' : 'none';
+    });
+  }
+  var sw = document.getElementById('accentSwatches');
+  if (sw){
+    ACCENT_PRESETS.forEach(function(c){
+      var b = document.createElement('button');
+      b.className = 'accent-swatch';
+      b.setAttribute('data-c', c);
+      b.title = c;
+      b.style.cssText = 'width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.1);cursor:pointer;background:' + c + ';padding:0;';
+      b.onclick = function(){ setAccentColor(c); var pk = document.getElementById('accentPicker'); if (pk) pk.value = c; };
+      sw.appendChild(b);
+    });
+  }
+  // Server da render data-theme/data-accent dung ngay tu dau (tranh flash sai
+  // theme); day chi la fallback dong bo voi localStorage cho truong hop lech
+  // (vd nguoi dung doi thiet bi/trinh duyet khac voi session hien tai).
+  var lsTheme = localStorage.getItem('lwt-wms-theme');
+  if (lsTheme && lsTheme !== currentTheme()){
+    document.documentElement.setAttribute('data-theme', lsTheme);
+  }
+  var lsAccent = localStorage.getItem('lwt-wms-accent');
+  var picker = document.getElementById('accentPicker');
+  var serverAccent = document.documentElement.getAttribute('data-accent') || '';
+  if (lsAccent){
+    applyAccentVars(lsAccent);
+    if (picker) picker.value = lsAccent;
+  } else if (serverAccent && picker){
+    picker.value = serverAccent;
+  }
+  var btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = currentTheme() === 'dark' ? '☀' : '🌙';
+  highlightThemeBtns();
+  highlightSwatches(lsAccent || serverAccent);
+})();
+</script>
+
+<div class="app-layout">
+<main class="main">
+
+  {% if error %}<div class="err-bar">⚠ {{error}}</div>{% endif %}
+
+  {# ── TICKET DASHBOARD ── #}
+  {% if page == 'ticket_dashboard' %}
+  <div class="page-header">
+    <div class="page-title">Hỗ trợ khách hàng <span>/ Dashboard ticket & SLA</span></div>
+    <div class="btn-group">
+      <button class="btn btn-ghost" onclick="location.reload()">↻ Làm mới</button>
+      {% if not is_readonly and (cskh or {}).get('ticket_create', true) %}<button class="btn btn-primary" onclick="showM('mCreateTicket')">+ Tạo ticket</button>{% endif %}
+    </div>
+  </div>
+  {% if sla_warning %}
+  <div style="background:var(--red-l);border:1px solid rgba(220,38,38,.3);border-radius:var(--r2);padding:14px 18px;margin-bottom:16px">
+    <div style="font-weight:700;color:var(--red);margin-bottom:8px">🚨 {{sla_warning|length}} ticket sắp vi phạm SLA trong 1 giờ tới!</div>
+    {% for t in sla_warning %}
+    <div style="font-size:12px;padding:4px 0;border-bottom:1px solid rgba(220,38,38,.1)">
+      <span class="badge b-red">{{t.priority}}</span>
+      <a href="/ticket/{{t.id}}" style="font-weight:600;color:var(--text2);text-decoration:none;margin:0 8px">{{t.ticket_no}}</a>
+      {{t.customer_name}} — {{t.title[:60]}}...
+      <span style="color:var(--red);font-size:10px;float:right">Hạn: {{t.sla_resolve_due}}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div id="apToday" class="table-wrap" style="display:none;margin-bottom:16px">
+    <div class="table-header">📅 Lịch hẹn xử lý hôm nay <span class="th-sub" id="apTodayCount"></span></div>
+    <table><thead><tr><th>Giờ</th><th>Ticket</th><th>Khách hàng</th><th>Hình thức</th><th>KTV</th><th>Địa chỉ / liên hệ</th></tr></thead><tbody></tbody></table>
+  </div>
+  <script>
+  document.addEventListener('DOMContentLoaded',async()=>{
+    const r=await fetch('/ticket/api/appointments').then(x=>x.json()).catch(()=>null); if(!r||!r.ok||!r.data.length)return;
+    const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const box=document.getElementById('apToday'); box.style.display=''; document.getElementById('apTodayCount').textContent='/ '+r.data.length+' lịch';
+    box.querySelector('tbody').innerHTML=r.data.map(a=>`<tr><td style="font-family:monospace">${esc(a.starts_at.slice(11,16))}${a.ends_at?'–'+esc(a.ends_at.slice(11,16)):''}</td>
+      <td><a href="/ticket/${a.ticket_id}" style="color:var(--accent);font-weight:600">${esc(a.ticket_no)}</a> <span class="badge b-gray">${esc(a.priority)}</span><div style="font-size:11px;color:var(--muted)">${esc((a.title||'').slice(0,60))}</div></td>
+      <td>${esc(a.customer_name)}</td><td>${a.mode==='onsite'?'🚗 Tại chỗ':'💻 Từ xa'}${a.customer_requested?' <span class="badge b-amber" style="font-size:9px">KH hẹn</span>':''}</td>
+      <td>${esc(a.technician_name||'—')}</td><td style="font-size:11px">${esc(a.address||'')}${a.contact_name?'<br>'+esc(a.contact_name)+' '+esc(a.contact_phone||''):''}</td></tr>`).join('');
+  });
+  </script>
+  <div class="stats">
+    <a class="stat s-red" style="text-decoration:none;color:inherit;cursor:pointer" href="/ticket/list?status=open"><div class="stat-label">Chờ xử lý</div><div class="stat-val">{{open_tickets}}</div><div class="stat-sub">Chưa phân công</div></a>
+    <a class="stat s-amber" style="text-decoration:none;color:inherit;cursor:pointer" href="/ticket/list?status=in_progress"><div class="stat-label">Đang xử lý</div><div class="stat-val">{{inprogress}}</div><div class="stat-sub">Đã phân công / đang làm</div></a>
+    <a class="stat s-accent" style="text-decoration:none;color:inherit;cursor:pointer" href="/ticket/list?priority=P1"><div class="stat-label">P1 đang mở</div><div class="stat-val">{{p1_active}}</div><div class="stat-sub">Sự cố nghiêm trọng</div></a>
+    <a class="stat s-red" style="text-decoration:none;color:inherit;cursor:pointer" href="/ticket/list?sla_breached=1"><div class="stat-label">Vi phạm SLA</div><div class="stat-val{{' red' if sla_breached else ''}}">{{sla_breached}}</div><div class="stat-sub">Quá hạn phản hồi / khắc phục</div></a>
+    <a class="stat s-teal" style="text-decoration:none;color:inherit;cursor:pointer" href="/ticket/list?pending_close=1"><div class="stat-label">Chờ đóng</div><div class="stat-val">{{pending_close}}</div><div class="stat-sub">Chờ KH xác nhận</div></a>
+  </div>
+  <div class="grid-2">
+    <div class="table-wrap">
+      <div class="table-header">SLA theo mức ưu tiên</div>
+      <table><thead><tr><th>Mức ưu tiên</th><th>Phản hồi</th><th>Khắc phục</th><th style="text-align:right">Đang mở</th></tr></thead><tbody>
+      {% for r in sla_rules %}
+      <tr>
+        <td><span class="badge {{'b-red' if r.priority=='P1' else 'b-amber' if r.priority=='P2' else 'b-blue' if r.priority=='P3' else 'b-gray'}}">{{r.priority}}</span> {{r.label}}</td>
+        <td>≤ {{r.response_hours|round(1)}} giờ</td>
+        <td>≤ {{r.resolve_hours|round(1)}} giờ</td>
+        <td style="text-align:right;font-weight:600;color:{{'var(--red)' if r.priority=='P1' and p1_active>0 else 'var(--text)'}}">{{by_priority.get(r.priority, 0)}}</td>
+      </tr>
+      {% endfor %}
+      </tbody></table>
+    </div>
+    <div class="table-wrap">
+      <div class="table-header">Ticket gần đây <a class="th-sub" href="/ticket/list" style="color:var(--accent);text-decoration:none">Xem tất cả →</a></div>
+      <table><thead><tr><th>Ticket</th><th>Khách hàng</th><th>Ưu tiên</th><th>Trạng thái</th></tr></thead><tbody>
+      {% for t in recent_tickets %}<tr class="priority-{{t.priority|lower}}">
+        <td style="white-space:nowrap"><a href="/ticket/{{t.id}}" style="font-weight:600;color:var(--accent);text-decoration:none">{{t.ticket_no}}</a></td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{t.customer_name}}">{{t.customer_name}}</td>
+        <td><span class="badge {{'b-red' if t.priority=='P1' else 'b-amber' if t.priority=='P2' else 'b-blue' if t.priority=='P3' else 'b-gray'}}">{{t.priority}}</span></td>
+        <td><span class="badge {{'b-green' if t.status=='closed' else 'b-teal' if t.status=='resolved' else 'b-amber' if t.status in ['in_progress','assigned'] else 'b-red' if t.status=='open' else 'b-gray'}}">{{t.status|vnst}}</span></td>
+      </tr>{% else %}<tr><td colspan="4" class="empty">Chưa có ticket</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+
+  {# ── TICKET LIST ── #}
+  {% elif page == 'ticket_list' %}
+  <div class="page-header">
+    <div class="page-title">Tất cả ticket <span>/ ({{rows|length}})</span></div>
+    {% if not is_readonly and (cskh or {}).get('ticket_create', true) %}<button class="btn btn-primary" onclick="showM('mCreateTicket')">+ Tạo ticket</button>{% endif %}
+  </div>
+  <div class="filter-bar">
+    <input class="fi" id="sq" value="{{search}}" placeholder="Số ticket, tiêu đề, KH..." onkeydown="if(event.key==='Enter')doFilter()" style="width:240px">
+    <select class="fi" id="stF" onchange="doFilter()">
+      <option value="" {{'selected' if not sel_status else ''}}>Tất cả trạng thái</option>
+      <option value="open" {{'selected' if sel_status=='open' else ''}}>Đang mở</option>
+      <option value="assigned" {{'selected' if sel_status=='assigned' else ''}}>Đã phân công</option>
+      <option value="in_progress" {{'selected' if sel_status=='in_progress' else ''}}>Đang xử lý</option>
+      <option value="resolved" {{'selected' if sel_status=='resolved' else ''}}>Đã khắc phục</option>
+      <option value="closed" {{'selected' if sel_status=='closed' else ''}}>Đã đóng</option>
+    </select>
+    <select class="fi" id="prF" onchange="doFilter()">
+      <option value="" {{'selected' if not sel_priority else ''}}>Tất cả P</option>
+      <option value="P1" {{'selected' if sel_priority=='P1' else ''}}>P1 — Nghiêm trọng</option>
+      <option value="P2" {{'selected' if sel_priority=='P2' else ''}}>P2 — Một phần</option>
+      <option value="P3" {{'selected' if sel_priority=='P3' else ''}}>P3 — Nhỏ</option>
+      <option value="P4" {{'selected' if sel_priority=='P4' else ''}}>P4 — Yêu cầu</option>
+    </select>
+    <select class="fi" id="asF" onchange="doFilter()">
+      <option value="" {{'selected' if not sel_assigned else ''}}>Tất cả KTV</option>
+      {% for t in technicians %}<option value="{{t.id}}" {{'selected' if sel_assigned==t.id|string else ''}}>{{t.full_name}}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" onclick="doFilter()">🔍</button>
+    {% if search or sel_status or sel_priority or sel_assigned %}<a href="/ticket/list" class="btn btn-ghost">✕</a>{% endif %}
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Ticket</th><th>Khách hàng</th><th>Tiêu đề</th><th>Kênh</th><th>Ưu tiên</th><th>Người xử lý</th><th>SLA Khắc phục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+    {% for r in rows %}<tr class="priority-{{r.priority|lower}}">
+      <td><a href="/ticket/{{r.id}}" style="font-family:monospace;font-size:10px;font-weight:700;color:var(--accent);text-decoration:none">{{r.ticket_no}}</a></td>
+      <td style="font-size:11px;font-weight:500;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.customer_name}}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.title}}</td>
+      <td><span class="badge b-gray" style="font-size:10px">{{r.channel}}</span></td>
+      <td><span class="badge {{'b-red' if r.priority=='P1' else 'b-amber' if r.priority=='P2' else 'b-blue' if r.priority=='P3' else 'b-gray'}}">{{r.priority}}</span></td>
+      <td style="font-size:11px">{{r.assigned_name or '—'}}</td>
+      <td>
+        {% if r.sla_resolve_due %}
+          {% if r.sla_resolve_breached or r.is_breached %}
+            <span class="sla-breach">⚠ VI PHẠM</span>
+          {% else %}
+            <span style="font-size:10px;color:var(--muted)">{{r.sla_resolve_due}}</span>
+          {% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td><span class="badge {{'b-red' if r.status=='open' else 'b-amber' if r.status in ['assigned','in_progress'] else 'b-teal' if r.status=='resolved' else 'b-green' if r.status=='closed' else 'b-gray'}}">{{r.status|vnst}}</span></td>
+      <td><a href="/ticket/{{r.id}}" class="btn btn-ghost" style="padding:3px 10px;font-size:10px">Xem →</a></td>
+    </tr>{% else %}<tr><td colspan="9" class="empty">Không có ticket nào</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+
+  {# ── TICKET DETAIL ── #}
+  {% elif page == 'ticket_detail' %}
+  <div class="page-header">
+    <div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">
+        <a href="/ticket/list" style="color:var(--muted);text-decoration:none">← Danh sách</a>
+      </div>
+      <div class="page-title">
+        {{ticket.ticket_no}}
+        <span class="badge {{'b-red' if ticket.priority=='P1' else 'b-amber' if ticket.priority=='P2' else 'b-blue' if ticket.priority=='P3' else 'b-gray'}}" style="font-size:13px;margin-left:8px">{{ticket.priority}}</span>
+        <span class="badge {{'b-red' if ticket.status=='open' else 'b-amber' if ticket.status in ['assigned','in_progress'] else 'b-teal' if ticket.status=='resolved' else 'b-green' if ticket.status=='closed' else 'b-gray'}}" style="font-size:13px;margin-left:4px">{{ticket.status|vnst}}</span>
+        {% if ticket.sla_resolve_breached %}<span class="badge b-red" style="font-size:12px;margin-left:4px">⚠ SLA BREACH</span>{% endif %}
+      </div>
+      <div style="font-size:13px;font-weight:500;color:var(--text2);margin-top:6px">{{ticket.title}}</div>
+    </div>
+    <div class="btn-group">
+      {% set _ck = cskh or {} %}
+      {% if ticket.status in ['open','assigned'] and _ck.get('ticket_assign', true) %}<button class="btn btn-warning" onclick="showM('mAssign')">👤 Phân công</button>{% endif %}
+      {% if not is_readonly and ticket.status not in ['resolved','closed','cancelled'] %}
+      {% if _ck.get('ticket_process', true) %}<button class="btn btn-ghost" onclick="openAppt()">📅 Hẹn lịch</button>{% endif %}
+      {% if _ck.get('ticket_wo', true) %}<button class="btn btn-primary" onclick="openTkWo()">🔧 Tạo WO sự cố</button>{% endif %}
+      {% endif %}
+      {% if _ck.get('ticket_process', true) %}<button class="btn btn-teal" onclick="showM('mAddLog')">+ Ghi nhật ký</button>
+      {% if ticket.status == 'in_progress' %}<button class="btn btn-success" onclick="showResolve()">✓ Đánh dấu đã khắc phục</button>{% endif %}{% endif %}
+      {% if ticket.status == 'resolved' and _ck.get('ticket_close', true) %}<button class="btn btn-green" style="background:var(--green);color:#fff" onclick="showM('mCloseTicket')">🔒 Đóng ticket</button>{% endif %}
+      {% if _ck.get('ticket_escalate', true) %}<button class="btn btn-ghost" style="color:var(--red)" onclick="showM('mEscalate')">↑ Leo thang</button>{% endif %}
+    </div>
+  </div>
+  <div class="ticket-layout">
+    <div class="ticket-main">
+      <div class="table-wrap" style="padding:0">
+        <div class="table-header">Mô tả sự cố</div>
+        <div style="padding:16px 18px;font-size:13px;line-height:1.8;color:var(--text2)">{{ticket.description}}</div>
+      </div>
+      <div class="table-wrap" id="tkApptCard">
+        <div class="table-header">📅 Lịch hẹn xử lý</div>
+        <div id="tkAppts" style="padding:10px 16px;font-size:12.5px;color:var(--muted)">Đang tải…</div>
+      </div>
+      <div class="table-wrap" id="tkWoCard">
+        <div class="table-header">🔧 WO sự cố & thiết bị thay thế</div>
+        <div id="tkWos" style="padding:10px 16px;font-size:12.5px;color:var(--muted)">Đang tải…</div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header">Nhật ký xử lý <span class="th-sub">{{logs|length}} bản ghi</span></div>
+        {% for l in logs %}
+        <div class="log-item">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div>
+              <span class="log-action-badge log-{{l.action_type}}">{{l.action_type.upper()}}</span>
+              <span style="font-weight:600;font-size:12px">{{l.author_name}}</span>
+              {% if l.is_public %}<span style="font-size:10px;color:var(--green);margin-left:4px">• Hiển thị KH</span>{% endif %}
+            </div>
+            <span style="font-size:10px;color:var(--muted)">{{l.created_at}}</span>
+          </div>
+          <div style="font-size:12.5px;line-height:1.7;color:var(--text2);padding-left:4px">{{l.content}}</div>
+          {% if l.old_status and l.new_status and l.old_status != l.new_status %}
+          <div style="margin-top:6px;font-size:10px;color:var(--muted)">
+            Trạng thái: <span style="font-weight:600">{{l.old_status|vnst}}</span> → <span style="font-weight:600;color:var(--accent)">{{l.new_status|vnst}}</span>
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="empty">Chưa có nhật ký xử lý</div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ticket-sidebar">
+      <div class="table-wrap" style="padding:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">Thông tin Ticket</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Khách hàng</div><div style="font-weight:600;font-size:13px">{% if has_crm and ticket.customer_id %}<a href="/crm/customers/{{ticket.customer_id}}">{{ticket.customer_name}}</a>{% else %}{{ticket.customer_name}}{% endif %}</div></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Kênh tiếp nhận</div><div><span class="badge b-gray">{{ticket.channel}}</span></div></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Loại sự cố</div><div style="font-size:12px">{{ticket.category or '—'}}</div></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">KTV xử lý</div><div style="font-size:12px;font-weight:500">{{ticket.assigned_name or '— Chưa phân công —'}}</div></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Người tạo</div><div style="font-size:12px">{{ticket.creator_name}}</div></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Thời gian tạo</div><div style="font-size:12px;font-family:monospace">{{ticket.created_at}}</div></div>
+          {% if ticket.first_response_at %}<div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Phản hồi lần đầu</div><div style="font-size:12px;font-family:monospace">{{ticket.first_response_at}}</div></div>{% endif %}
+          {% if ticket.resolved_at %}<div><div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:2px">Thời gian khắc phục</div><div style="font-size:12px;font-family:monospace">{{ticket.resolved_at}}</div></div>{% endif %}
+        </div>
+      </div>
+      <div class="table-wrap" style="padding:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">SLA — {{ticket.priority_label}}</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:4px">Hạn phản hồi</div>
+            <div style="font-size:11px;font-family:monospace">{{ticket.sla_response_due or '—'}}</div>
+            {% if ticket.sla_response_breached %}<span class="badge b-red" style="font-size:9px;margin-top:2px">VI PHẠM</span>{% else %}<span class="badge b-green" style="font-size:9px;margin-top:2px">OK</span>{% endif %}
+          </div>
+          <div>
+            <div style="font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:4px">Hạn khắc phục</div>
+            <div style="font-size:11px;font-family:monospace">{{ticket.sla_resolve_due or '—'}}</div>
+            {% if ticket.sla_paused_minutes %}<div style="font-size:10px;color:var(--amber);margin-top:2px">⏸ Đã tạm dừng {{ (ticket.sla_paused_minutes // 60) }} giờ {{ ticket.sla_paused_minutes % 60 }} phút chờ KH{% if ticket.sla_resolve_due_orig %} (hạn gốc {{ticket.sla_resolve_due_orig}}){% endif %}</div>{% endif %}
+            {% if ticket.sla_resolve_breached %}<span class="badge b-red" style="font-size:9px;margin-top:2px">VI PHẠM</span>{% else %}<span class="badge b-green" style="font-size:9px;margin-top:2px">OK</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% if ticket.root_cause or ticket.resolution %}
+      <div class="table-wrap" style="padding:16px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">Kết quả xử lý</div>
+        {% if ticket.root_cause %}<div style="margin-bottom:10px"><div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:4px">NGUYÊN NHÂN</div><div style="font-size:12px;line-height:1.6">{{ticket.root_cause}}</div></div>{% endif %}
+        {% if ticket.resolution %}<div><div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:4px">GIẢI PHÁP</div><div style="font-size:12px;line-height:1.6">{{ticket.resolution}}</div></div>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  </main>
+</div>
+
+{# ── MODALS ── #}
+<div class="modal-overlay" id="mAppt">
+  <div class="modal">
+    <div class="modal-title" id="apTitle">📅 Hẹn lịch xử lý</div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Bắt đầu *</span><input class="mi" type="datetime-local" id="apStart"></div>
+      <div class="mf"><span class="ml">Kết thúc</span><input class="mi" type="datetime-local" id="apEnd"></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Hình thức</span><select class="mi" id="apMode"><option value="onsite">🚗 Tại chỗ</option><option value="remote">💻 Từ xa</option></select></div>
+      <div class="mf"><span class="ml">KTV</span><select class="mi" id="apTech"><option value="">— Người đang xử lý ticket —</option>
+        {% for u in (all_users or []) if u.role in ['technician','noc','team_leader','coordinator','rma'] %}<option value="{{u.id}}">{{u.full_name}}</option>{% endfor %}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Người liên hệ tại điểm</span><input class="mi" id="apContact"></div>
+      <div class="mf"><span class="ml">Điện thoại</span><input class="mi" id="apPhone"></div>
+    </div>
+    <div class="mf"><span class="ml">Địa chỉ</span><input class="mi" id="apAddr" placeholder="Để trống = địa chỉ lắp đặt của KH"></div>
+    <div class="mf"><span class="ml">Ghi chú</span><input class="mi" id="apNote"></div>
+    <div class="mf" id="apReasonBox" style="display:none"><span class="ml">Lý do dời lịch *</span><input class="mi" id="apReason"></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin:4px 0 10px;cursor:pointer"><input type="checkbox" id="apCust" style="margin-top:2px">
+      <span><b>Khách hàng yêu cầu thời gian này</b> — tạm dừng tính SLA khắc phục trong khoảng chờ KH (hạn khắc phục được lùi tương ứng, ghi rõ trên ticket)</span></label>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeM('mAppt')">Hủy</button><button class="btn btn-primary" onclick="saveAppt()">Lưu lịch hẹn</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="mTkWo">
+  <div class="modal">
+    <div class="modal-title">🔧 Tạo WO sự cố</div>
+    <p style="font-size:12px;color:var(--muted);margin-top:-6px">WO kỹ thuật loại <b>Xử lý sự cố</b> gắn với ticket: hạn = hạn khắc phục SLA; KTV hoàn tất trên web/app kèm kết quả, thiết bị thay thế (thu hồi / lắp mới), RMA. Một ticket có thể có <b>nhiều WO</b> (nhiều điểm, nhiều KTV, xử lý nhiều lần) — ticket tự chuyển Đã khắc phục khi WO cuối cùng hoàn tất.</p>
+    <div class="mf"><span class="ml">KTV xử lý *</span><select class="mi" id="twTech"><option value="">— Chọn KTV —</option>
+      {% for u in (all_users or []) if u.role in ['technician','noc','team_leader','coordinator','rma'] %}<option value="{{u.id}}" {% if ticket and ticket.assigned_to == u.id %}selected{% endif %}>{{u.full_name}}</option>{% endfor %}</select></div>
+    <div class="mf"><span class="ml">Giờ hẹn tại chỗ</span><input class="mi" type="datetime-local" id="twSched"><div style="font-size:11px;color:var(--muted);margin-top:3px">Để trống = theo lịch hẹn tại chỗ đang có</div></div>
+    <div class="mf"><span class="ml">Địa chỉ</span><input class="mi" id="twAddr" placeholder="Để trống = địa chỉ lịch hẹn / lắp đặt của KH"></div>
+    <div class="mf"><span class="ml">Ghi chú cho KTV</span><textarea class="mi" id="twNotes"></textarea></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeM('mTkWo')">Hủy</button><button class="btn btn-primary" onclick="createTkWo()">Tạo WO</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="mCreateTicket">
+  <div class="modal modal-lg">
+    <div class="modal-title">+ Tạo ticket sự cố</div>
+    <div class="mf"><span class="ml">Khách hàng *</span>
+      <input class="mi" id="tkCustSearch" placeholder="Tìm khách hàng..." oninput="searchCust(this.value)">
+      <div id="tkCustResults" style="margin-top:4px"></div>
+      <input type="hidden" id="tkCustId">
+    </div>
+    <div class="mf"><span class="ml">Tiêu đề sự cố *</span><input class="mi" id="tkTitle" placeholder="Mô tả ngắn gọn sự cố"></div>
+    <div class="form-row">
+      <div class="mf"><span class="ml">Mức ưu tiên *</span>
+        <select class="mi" id="tkPri">
+          <option value="P1">P1 — Nghiêm trọng (mất hoàn toàn DV)</option>
+          <option value="P2">P2 — Một phần (giảm băng thông >50%)</option>
+          <option value="P3" selected>P3 — Nhỏ (chậm, lỗi nhỏ)</option>
+          <option value="P4">P4 — Yêu cầu thay đổi</option>
+        </select>
+      </div>
+      <div class="mf"><span class="ml">Kênh tiếp nhận</span>
+        <select class="mi" id="tkChannel">
+          <option value="portal">Portal (KH tự tạo)</option>
+          <option value="hotline">Hotline</option>
+          <option value="email">Email</option>
+          <option value="zalo">Zalo/Chat</option>
+          <option value="internal">Nội bộ</option>
+        </select>
+      </div>
+    </div>
+    <div class="mf"><span class="ml">Loại sự cố</span><input class="mi" id="tkCat" data-suggest="ticket_cat" placeholder="Mất kết nối, chập chờn, cấu hình, camera..."></div>
+    <div class="mf"><span class="ml">Mô tả chi tiết *</span><textarea class="mi" id="tkDesc" placeholder="Mô tả chi tiết tình trạng sự cố, thời gian xảy ra, ảnh hưởng..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mCreateTicket')">Hủy</button>
+      <button class="btn btn-primary" onclick="createTicket('open')">Tạo ticket</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mAssign">
+  <div class="modal">
+    <div class="modal-title">👤 Phân công KTV xử lý</div>
+    <div class="mf"><span class="ml">KTV / NOC phụ trách</span>
+      <select class="mi" id="asnUser">
+        {% for u in all_users %}<option value="{{u.id}}">{{u.full_name}} ({{u.role|vnl}})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mf"><span class="ml">Ghi chú phân công</span><textarea class="mi" id="asnNote" placeholder="Lý do phân công, hướng xử lý ban đầu..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mAssign')">Hủy</button>
+      <button class="btn btn-primary" onclick="assignTicket()">Phân công</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mAddLog">
+  <div class="modal">
+    <div class="modal-title">+ Ghi nhật ký xử lý</div>
+    <div class="mf"><span class="ml">Loại thao tác</span>
+      <select class="mi" id="logAction">
+        <option value="note">📝 Ghi chú nội bộ</option>
+        <option value="remote">🖥 Xử lý từ xa</option>
+        <option value="onsite">🔧 Xử lý tại hiện trường</option>
+        <option value="customer_reply">💬 Phản hồi từ KH</option>
+      </select>
+    </div>
+    <div class="mf"><span class="ml">Nội dung *</span><textarea class="mi" id="logContent" placeholder="Mô tả chi tiết thao tác đã thực hiện, kết quả, tình trạng hiện tại..."></textarea></div>
+    <div class="mf">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="logPublic"> <span style="font-size:12px">Hiển thị cho khách hàng xem</span>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mAddLog')">Hủy</button>
+      <button class="btn btn-teal" onclick="addLog()">Lưu nhật ký</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mResolve">
+  <div class="modal">
+    <div class="modal-title">✓ Đánh dấu đã khắc phục</div>
+    <div class="mf"><span class="ml">Nguyên nhân gốc rễ</span><textarea class="mi" id="resRootCause" placeholder="Nguyên nhân thực sự gây ra sự cố..."></textarea></div>
+    <div class="mf"><span class="ml">Giải pháp đã áp dụng</span><textarea class="mi" id="resResolution" placeholder="Mô tả giải pháp, thiết bị thay thế, cấu hình đã thay đổi..."></textarea></div>
+    <div class="mf"><span class="ml">Ghi chú thêm</span><textarea class="mi" id="resNote" placeholder="Biện pháp phòng ngừa, khuyến nghị..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mResolve')">Hủy</button>
+      <button class="btn btn-success" onclick="resolveTicket()">✓ Xác nhận đã khắc phục</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mCloseTicket">
+  <div class="modal">
+    <div class="modal-title">🔒 Đóng ticket</div>
+    <div class="mf">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="closeConfirm" checked> <span style="font-size:12px;font-weight:500">KH đã xác nhận dịch vụ hoạt động bình thường</span>
+      </label>
+    </div>
+    <div class="mf"><span class="ml">Điểm hài lòng KH (CSAT 1-5)</span>
+      <select class="mi" id="closeCsat">
+        <option value="">— Chưa có —</option>
+        <option value="5">5 — Rất hài lòng</option>
+        <option value="4">4 — Hài lòng</option>
+        <option value="3">3 — Bình thường</option>
+        <option value="2">2 — Không hài lòng</option>
+        <option value="1">1 — Rất không hài lòng</option>
+      </select>
+    </div>
+    <div class="mf"><span class="ml">Ghi chú đóng ticket</span><textarea class="mi" id="closeNote" placeholder="Tóm tắt: thời gian sự cố, nguyên nhân, giải pháp..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mCloseTicket')">Hủy</button>
+      <button class="btn btn-success" onclick="closeTicket()">🔒 Đóng ticket</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mEscalate">
+  <div class="modal">
+    <div class="modal-title">↑ Leo thang ưu tiên</div>
+    <div class="mf"><span class="ml">Lý do leo thang</span><textarea class="mi" id="escReason" placeholder="Lý do cần tăng mức ưu tiên, tình trạng hiện tại..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeM('mEscalate')">Hủy</button>
+      <button class="btn btn-danger" onclick="escalateTicket()">↑ Leo thang</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+const TICKET_ID = {{ticket.id if ticket else 'null'}};
+
+// ── Thu gọn/mở rộng menu trái + thu gọn/mở khối thông tin ──
+function toggleSidebar(){
+  document.body.classList.toggle('nav-collapsed');
+  try{localStorage.setItem('navCollapsed', document.body.classList.contains('nav-collapsed')?'1':'0');}catch(e){}
+}
+(function(){try{if(localStorage.getItem('navCollapsed')==='1')document.body.classList.add('nav-collapsed');}catch(e){}})();
+// ── Thu gọn/mở rộng TỪNG NHÓM MODULE trong menu trái (Kho vật tư, Kinh doanh...) ──
+function toggleNavSection(el){
+  const collapsed=el.classList.toggle('nsec-collapsed');
+  const arrow=el.querySelector('.nav-section-arrow');
+  if(arrow) arrow.textContent=collapsed?'▸':'▾';
+  let sib=el.nextElementSibling;
+  while(sib && !sib.classList.contains('nav-section')){
+    sib.classList.toggle('nsec-hidden',collapsed);
+    sib=sib.nextElementSibling;
+  }
+  try{localStorage.setItem('navSec_'+el.dataset.sec, collapsed?'1':'0');}catch(e){}
+}
+(function(){
+  try{
+    document.querySelectorAll('.nav-section[data-sec]').forEach(el=>{
+      if(localStorage.getItem('navSec_'+el.dataset.sec)!=='1')return;
+      el.classList.add('nsec-collapsed');
+      const arrow=el.querySelector('.nav-section-arrow');
+      if(arrow) arrow.textContent='▸';
+      let sib=el.nextElementSibling;
+      while(sib && !sib.classList.contains('nav-section')){
+        sib.classList.add('nsec-hidden');
+        sib=sib.nextElementSibling;
+      }
+    });
+  }catch(e){}
+})();
+function toggleCard(titleEl){
+  const body=titleEl.nextElementSibling;
+  const arrow=titleEl.querySelector('.card-toggle-arrow');
+  if(!body) return;
+  const collapsed=body.style.display==='none';
+  body.style.display=collapsed?'':'none';
+  if(arrow) arrow.textContent=collapsed?'▾':'▸';
+}
+function toast(msg,type){const el=document.getElementById('toast');el.textContent=msg;el.className='toast show '+(type==='ok'?'tok':type==='info'?'tinfo':'terr');setTimeout(()=>el.className='toast',3000)}
+function showM(id){document.getElementById(id).classList.add('show')}
+function closeM(id){document.getElementById(id).classList.remove('show')}
+/* api(): gọi API JSON. Không bao giờ "im lặng" (12/2026): mạng lỗi, phiên hết hạn, máy chủ trả trang lỗi (502/504/500)
+   hoặc quá 90 giây đều trả {ok:false,error:'…'} để nơi gọi hiện thông báo. Nút vừa bấm được khóa + hiện "Đang xử lý…"
+   cho tới khi có kết quả (tránh bấm 2 lần, người dùng thấy hệ thống đang làm). */
+async function api(url,data,method='POST'){
+  const b=(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('button,.btn'))?document.activeElement:null;
+  const was=b?b.innerHTML:null;if(b&&!b.disabled){b.disabled=true;b.classList.add('lw-busy');if(!b.closest('.cht,.lwcw,.lw-dd-menu'))b.innerHTML='<span class="lw-spin"></span> Đang xử lý…';}
+  const ctl=window.AbortController?new AbortController():null;const tm=setTimeout(()=>ctl&&ctl.abort(),90000);
+  try{
+    const r=await fetch(url,{method,headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),credentials:'same-origin',signal:ctl?ctl.signal:undefined});
+    const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null;}catch(e){j=null;}
+    if(j&&typeof j==='object'){if(r.status===401&&j.ok===false&&!j.error)j.error='Phiên đăng nhập đã hết hạn — tải lại trang (F5) và đăng nhập lại';return j;}
+    if(r.status===401||r.redirected&&/\/login/.test(r.url)||/<form[^>]+login/i.test(txt))return {ok:false,error:'Phiên đăng nhập đã hết hạn — tải lại trang (F5) và đăng nhập lại'};
+    return {ok:false,error:'Máy chủ lỗi (HTTP '+r.status+') — thao tác chưa được ghi nhận. Thử lại sau ít phút; nếu vẫn lỗi, báo Phòng CNTT kèm giờ thao tác.'};
+  }catch(e){
+    return {ok:false,error:e&&e.name==='AbortError'?'Máy chủ phản hồi quá lâu (90 giây) — tải lại trang kiểm tra kết quả trước khi bấm lại':'Không kết nối được máy chủ — kiểm tra mạng rồi thử lại'};
+  }finally{clearTimeout(tm);if(b){b.disabled=false;b.classList.remove('lw-busy');if(was!==null&&b.isConnected&&b.innerHTML.indexOf('lw-spin')>=0)b.innerHTML=was;}}
+}
+// Lỗi JS / lời hứa bị bỏ lỡ → báo trên màn hình thay vì im lặng
+window.addEventListener('unhandledrejection',function(e){try{console.error(e.reason);if(typeof toast==='function')toast('Có lỗi khi xử lý: '+((e.reason&&e.reason.message)||e.reason||'không rõ')+' — tải lại trang (F5) rồi thử lại','err');}catch(x){}});
+
+function doFilter(){const q=document.getElementById('sq')?.value||'';const s=document.getElementById('stF')?.value||'';const p=document.getElementById('prF')?.value||'';const a=document.getElementById('asF')?.value||'';location.href='/ticket/list?q='+encodeURIComponent(q)+'&status='+s+'&priority='+p+'&assigned='+a}
+
+async function searchCust(q){
+  if(q.length<2){document.getElementById('tkCustResults').innerHTML='';return}
+  const rows=await fetch('/crm/api/customers/search?q='+encodeURIComponent(q)).then(r=>r.json())
+  document.getElementById('tkCustResults').innerHTML=rows.map(r=>`<div style="padding:6px 10px;font-size:11px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin:2px 0" onclick="document.getElementById('tkCustId').value=${r.id};document.getElementById('tkCustSearch').value='${r.name}';document.getElementById('tkCustResults').innerHTML=''">${r.code} — ${r.name}</div>`).join('')
+}
+
+async function createTicket(status='open'){
+  const cid=document.getElementById('tkCustId').value
+  if(!cid){toast('Chọn khách hàng','err');return}
+  const title=document.getElementById('tkTitle').value.trim()
+  if(!title){toast('Nhập tiêu đề sự cố','err');return}
+  const desc=document.getElementById('tkDesc').value.trim()
+  if(!desc){toast('Nhập mô tả chi tiết','err');return}
+  toast('Đang tạo ticket...','info')
+  const r=await api('/ticket/api/tickets',{status:status,customer_id:parseInt(cid),title,description:desc,priority:document.getElementById('tkPri').value,channel:document.getElementById('tkChannel').value,category:document.getElementById('tkCat').value})
+  if(r.ok){toast(`Tạo ticket: ${r.ticket_no}`,'ok');closeM('mCreateTicket');setTimeout(()=>location.href='/ticket/'+r.id,800)}
+  else toast(r.error||'Lỗi','err')
+}
+
+// ── Lich hen + WO su co ──
+const _esc=v=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let AP_ACTIVE=null;
+const AP_ST={scheduled:['b-blue','Đang hẹn'],done:['b-green','Đã thực hiện'],rescheduled:['b-gray','Đã dời'],cancelled:['b-gray','Đã hủy'],missed:['b-red','Lỡ hẹn']};
+async function loadAppts(){
+  const box=document.getElementById('tkAppts'); if(!box||!TICKET_ID)return;
+  const r=await fetch(`/ticket/api/tickets/${TICKET_ID}/appointments`).then(x=>x.json()).catch(()=>null);
+  if(!r||!r.ok){box.textContent='—';return}
+  AP_ACTIVE=r.data.find(a=>a.status==='scheduled')||null;
+  if(!r.data.length){box.innerHTML='Chưa có lịch hẹn.';return}
+  box.innerHTML='<table><thead><tr><th>Thời gian</th><th>Hình thức</th><th>KTV</th><th>Liên hệ / địa chỉ</th><th>Trạng thái</th><th></th></tr></thead><tbody>'+r.data.map(a=>{const s=AP_ST[a.status]||['b-gray',a.status];
+    return `<tr><td style="font-family:monospace;font-size:11px">${_esc(a.starts_at)}${a.ends_at?' – '+_esc(a.ends_at.slice(11)):''}</td><td>${a.mode==='onsite'?'🚗 Tại chỗ':'💻 Từ xa'}${a.customer_requested?'<div><span class="badge b-amber" style="font-size:9px">KH hẹn'+(a.sla_paused_minutes?' · dừng SLA '+Math.round(a.sla_paused_minutes/60*10)/10+'h':'')+'</span></div>':''}</td>
+    <td>${_esc(a.technician_name||'—')}</td><td style="font-size:11px">${_esc(a.contact_name||'')} ${_esc(a.contact_phone||'')}<div>${_esc(a.address||'')}</div>${a.note?'<div style="color:var(--muted)">'+_esc(a.note)+'</div>':''}${a.reason&&a.status!=='scheduled'?'<div style="color:var(--muted)">Lý do: '+_esc(a.reason)+'</div>':''}</td>
+    <td><span class="badge ${s[0]}">${s[1]}</span></td>
+    <td>${a.status==='scheduled'&&!IS_RO?`<button class="btn btn-ghost btn-sm" onclick="apStatus(${a.id},'done')">✓</button><button class="btn btn-ghost btn-sm" onclick="apStatus(${a.id},'missed')" title="Lỡ hẹn">✗</button>`:''}</td></tr>`}).join('')+'</tbody></table>';
+}
+const IS_RO={{'true' if is_readonly else 'false'}};
+function _dtl(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+function openAppt(){
+  const resched=!!AP_ACTIVE;
+  document.getElementById('apTitle').textContent=resched?'📅 Dời lịch hẹn':'📅 Hẹn lịch xử lý';
+  document.getElementById('apReasonBox').style.display=resched?'':'none';
+  const d=new Date();d.setHours(d.getHours()+2,0,0,0);
+  document.getElementById('apStart').value=resched?AP_ACTIVE.starts_at.replace(' ','T'):_dtl(d);
+  document.getElementById('apEnd').value='';
+  ['apContact','apPhone','apAddr','apNote','apReason'].forEach(i=>document.getElementById(i).value='');
+  if(resched){document.getElementById('apMode').value=AP_ACTIVE.mode;document.getElementById('apTech').value=AP_ACTIVE.technician_user_id||'';
+    document.getElementById('apContact').value=AP_ACTIVE.contact_name||'';document.getElementById('apPhone').value=AP_ACTIVE.contact_phone||'';document.getElementById('apAddr').value=AP_ACTIVE.address||'';}
+  document.getElementById('apCust').checked=false;
+  showM('mAppt');
+}
+async function saveAppt(){
+  const body={starts_at:document.getElementById('apStart').value,ends_at:document.getElementById('apEnd').value||null,mode:document.getElementById('apMode').value,
+    technician_user_id:document.getElementById('apTech').value||null,contact_name:document.getElementById('apContact').value,contact_phone:document.getElementById('apPhone').value,
+    address:document.getElementById('apAddr').value,note:document.getElementById('apNote').value,reason:document.getElementById('apReason').value,customer_requested:document.getElementById('apCust').checked};
+  const r=await api(`/ticket/api/tickets/${TICKET_ID}/appointments`,body);
+  if(r.ok){toast('Đã lưu lịch hẹn'+(r.sla_paused_minutes?` — tạm dừng SLA ${Math.round(r.sla_paused_minutes/6)/10} giờ`:''),'ok');closeM('mAppt');setTimeout(()=>location.reload(),700)}else toast(r.error||'Lỗi','err');
+}
+async function apStatus(id,st){const note=st==='missed'?prompt('Lý do lỡ hẹn?'):'';if(st==='missed'&&note===null)return;
+  const r=await api(`/ticket/api/appointments/${id}/status`,{status:st,note},'PUT');if(r.ok){toast('Đã cập nhật','ok');setTimeout(()=>location.reload(),500)}else toast(r.error||'Lỗi','err')}
+const WO_ST={pending:'Chưa thực hiện',in_progress:'Đang thực hiện',completed:'Hoàn thành',cancelled:'Hủy',pending_allocation:'Chờ điều chuyển'};
+async function loadTkWos(){
+  const box=document.getElementById('tkWos'); if(!box||!TICKET_ID)return;
+  const r=await fetch(`/ticket/api/tickets/${TICKET_ID}/workorders`).then(x=>x.json()).catch(()=>null);
+  if(!r||!r.ok){box.textContent='—';return}
+  let h=r.data.length?'<table><thead><tr><th>WO</th><th>KTV</th><th>Hẹn</th><th>Trạng thái</th><th>Kết quả</th></tr></thead><tbody>'+r.data.map(w=>`<tr><td><a href="/wms/workorders/${w.id}" style="color:var(--accent);font-weight:600">${_esc(w.wo_code)}</a></td><td>${_esc(w.technician_name||'—')}</td><td style="font-size:11px">${_esc(w.scheduled_at||'—')}</td><td><span class="badge ${w.status==='completed'?'b-green':'b-blue'}">${WO_ST[w.status]||_esc(w.status)}</span></td><td style="font-size:11px;white-space:pre-wrap">${_esc(w.incident_result||'')}</td></tr>`).join('')+'</tbody></table>':'Chưa có WO sự cố.';
+  if(r.replacements.length) h+='<div style="font-weight:600;margin:10px 0 4px;color:var(--text2)">🔁 Thiết bị thay thế / RMA</div><table><thead><tr><th>Thiết bị lỗi (thu hồi)</th><th>Thiết bị lắp mới</th><th>Phiếu</th><th>RMA</th></tr></thead><tbody>'+r.replacements.map(x=>`<tr><td>${_esc(x.old_product||'')}<div style="font-family:monospace;font-size:11px">${_esc(x.old_serial)}</div></td><td>${x.new_serial?_esc(x.new_product||'')+'<div style="font-family:monospace;font-size:11px">'+_esc(x.new_serial)+'</div>':'—'}</td><td style="font-size:11px">${_esc(x.rec_doc||'')}${x.out_doc?'<br>'+_esc(x.out_doc):''}</td><td>${x.rma_no?_esc(x.rma_no)+' <span class="badge b-gray" style="font-size:9px">'+_esc(x.rma_status||'')+'</span>':'—'}</td></tr>`).join('')+'</tbody></table>';
+  box.innerHTML=h; box.style.color='';
+}
+function openTkWo(){document.getElementById('twSched').value=AP_ACTIVE&&AP_ACTIVE.mode==='onsite'?AP_ACTIVE.starts_at.replace(' ','T'):'';showM('mTkWo')}
+async function createTkWo(confirmMulti){
+  const r=await api(`/ticket/api/tickets/${TICKET_ID}/workorder`,{technician_user_id:document.getElementById('twTech').value||null,scheduled_at:document.getElementById('twSched').value||null,address:document.getElementById('twAddr').value,notes:document.getElementById('twNotes').value,confirm_multi:!!confirmMulti});
+  if(!r.ok&&r.need_confirm){if(confirm(r.error))return createTkWo(true);return}
+  if(r.ok){toast('Đã tạo '+r.wo_code,'ok');closeM('mTkWo');setTimeout(()=>location.reload(),700)}else toast(r.error||'Lỗi','err');
+}
+if(TICKET_ID) document.addEventListener('DOMContentLoaded',()=>{loadAppts();loadTkWos();});
+async function assignTicket(){
+  const uid=document.getElementById('asnUser').value
+  const note=document.getElementById('asnNote').value
+  const r=await api('/ticket/api/tickets/'+TICKET_ID+'/assign',{user_id:parseInt(uid),note})
+  if(r.ok){toast('Đã phân công','ok');closeM('mAssign');setTimeout(()=>location.reload(),800)}
+  else toast(r.error||'Lỗi','err')
+}
+
+async function addLog(){
+  const content=document.getElementById('logContent').value.trim()
+  if(!content){toast('Nhập nội dung nhật ký','err');return}
+  const r=await api('/ticket/api/tickets/'+TICKET_ID+'/log',{action_type:document.getElementById('logAction').value,content,is_public:document.getElementById('logPublic').checked})
+  if(r.ok){toast('Đã ghi nhật ký','ok');closeM('mAddLog');setTimeout(()=>location.reload(),800)}
+  else toast(r.error||'Lỗi','err')
+}
+
+function showResolve(){showM('mResolve')}
+
+async function resolveTicket(){
+  const rootCause=document.getElementById('resRootCause').value.trim()
+  const resolution=document.getElementById('resResolution').value.trim()
+  if(!rootCause||!resolution){toast('Nhập nguyên nhân và giải pháp','err');return}
+  // Cập nhật root_cause và resolution vào ticket
+  const r=await api('/ticket/api/tickets/'+TICKET_ID+'/log',{action_type:'resolved',root_cause:rootCause,resolution:resolution,content:`Nguyên nhân: ${rootCause}\nGiải pháp: ${resolution}\n${document.getElementById('resNote').value}`,is_public:true})
+  if(!r.ok){toast(r.error||'Lỗi','err');return}
+  toast('Đã đánh dấu khắc phục','ok')
+  closeM('mResolve')
+  setTimeout(()=>location.reload(),800)
+}
+
+async function closeTicket(){
+  const r=await api('/ticket/api/tickets/'+TICKET_ID+'/close',{customer_confirmed:document.getElementById('closeConfirm').checked,csat_score:document.getElementById('closeCsat').value||null,note:document.getElementById('closeNote').value})
+  if(r.ok){toast('Đã đóng ticket','ok');closeM('mCloseTicket');setTimeout(()=>location.reload(),800)}
+  else toast(r.error||'Lỗi','err')
+}
+
+async function escalateTicket(){
+  const reason=document.getElementById('escReason').value.trim()
+  if(!reason){toast('Nhập lý do leo thang','err');return}
+  const r=await api('/ticket/api/tickets/'+TICKET_ID+'/escalate',{reason})
+  if(r.ok){toast(`Đã leo thang → ${r.new_priority}`,'ok');closeM('mEscalate');setTimeout(()=>location.reload(),800)}
+  else toast(r.error||'Lỗi','err')
+}
+
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')}))
+</script>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')}))
+})
+</script>
+
+<script src="/wms/assets/searchable-select.js?v=93"></script>
+</body></html>

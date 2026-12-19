@@ -1,0 +1,13 @@
+flowchart TD
+  A([Đến kỳ kiểm kê / đột xuất]) --> B["Thông báo, tạm dừng nhập xuất kho"]
+  B --> C["Lập phiếu KK – chốt sổ<br/><i>Thủ kho</i>"]
+  C --> D["Đếm thực tế: quét serial,<br/>đếm vật tư, đo cuộn cáp"]
+  D --> E["Rà soát dòng lệch, chọn lý do<br/>in biên bản, ký xác nhận"]
+  E --> F["Gửi duyệt"]
+  F --> G{"BGĐ duyệt?"}
+  G -- Trả lại --> D
+  G -- Duyệt --> H["Hệ thống lập ADJ-IN / ADJ-OUT<br/>cập nhật tồn, serial thiếu → Đã mất"]
+  H --> I["Xử lý trách nhiệm, hạch toán (QT-07)"]
+  I --> J([Hoàn tất])
+  classDef dec fill:#FFF7E6,stroke:#B26B00;
+  class G dec;

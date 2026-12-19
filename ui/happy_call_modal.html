@@ -1,0 +1,70 @@
+{#- Hộp thoại ghi nhận happy call (lwt/tech/wo_flow.py) — include ở trang chi tiết WO và danh sách happy call. -#}
+<div class="modal-overlay" id="mHappyCall">
+  <div class="modal">
+    <div class="modal-title">📞 Happy call <span id="hcCode" style="font-family:monospace"></span></div>
+    <div class="mf"><span class="ml">Kết quả cuộc gọi *</span>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:13px">
+        <label><input type="radio" name="hcOut" value="reached" checked onchange="hcToggle()"> Liên hệ được</label>
+        <label><input type="radio" name="hcOut" value="no_answer" onchange="hcToggle()"> Không nghe máy</label>
+        <label><input type="radio" name="hcOut" value="busy" onchange="hcToggle()"> Máy bận / hẹn gọi lại</label>
+        <label><input type="radio" name="hcOut" value="wrong_number" onchange="hcToggle()"> Sai số</label>
+      </div></div>
+    <div id="hcReached">
+      <div class="form-row">
+        <div class="mf"><span class="ml">Người nghe máy</span><input class="mi" id="hcName"></div>
+        <div class="mf"><span class="ml">Số điện thoại</span><input class="mi" id="hcPhone"></div>
+      </div>
+      <div class="mf"><span class="ml">Mức hài lòng *</span>
+        <div id="hcStars" style="display:flex;gap:6px">{% for i in range(1,6) %}<button type="button" class="btn btn-ghost btn-sm" data-v="{{i}}" onclick="hcStar({{i}})">{{i}} ★</button>{% endfor %}</div></div>
+      <div class="hc-q"><span>Dịch vụ hoạt động ổn định? *</span><label><input type="radio" name="hcSvc" value="1"> Có</label><label><input type="radio" name="hcSvc" value="0"> Không</label></div>
+      <div class="hc-q"><span>KTV đến đúng hẹn?</span><label><input type="radio" name="hcTime" value="1"> Có</label><label><input type="radio" name="hcTime" value="0"> Không</label></div>
+      <div class="hc-q"><span>Thái độ KTV tốt?</span><label><input type="radio" name="hcAtt" value="1"> Có</label><label><input type="radio" name="hcAtt" value="0"> Không</label></div>
+      <div class="hc-q" id="hcCleanRow"><span>Thi công gọn gàng, vệ sinh?</span><label><input type="radio" name="hcClean" value="1"> Có</label><label><input type="radio" name="hcClean" value="0"> Không</label></div>
+      <div class="sm" id="hcHint" style="margin:4px 0"></div>
+    </div>
+    <div class="mf"><span class="ml">Ghi chú</span><textarea class="mi" id="hcNote" rows="2" placeholder="Ý kiến của khách, hẹn gọi lại lúc…"></textarea></div>
+    <div id="hcCloseBox" class="sm" style="display:none;margin-top:4px">
+      Đã gọi không được <b id="hcFailed">0</b> lần.
+      {% if can_hc_close or role in ['admin','director','coordinator','team_leader'] %}<button class="btn btn-ghost btn-sm" id="hcCloseBtn" style="color:var(--red)" onclick="hcCloseUnreachable()">🔒 Đóng WO — không liên hệ được</button>{% endif %}
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeM('mHappyCall')">Hủy</button><button class="btn btn-primary" onclick="hcSave()">💾 Lưu</button></div>
+  </div>
+</div>
+<style>.hc-q{display:flex;gap:12px;align-items:center;font-size:13px;margin:4px 0}.hc-q span{flex:1}#hcStars .btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}</style>
+<script>
+let HC={id:0,sat:0,failed:0,incident:false};
+function hcOpen(id,code,failed,incident){
+  HC={id,sat:0,failed:failed||0,incident:!!incident};
+  document.getElementById('hcCode').textContent=code;
+  ['hcName','hcPhone','hcNote'].forEach(i=>document.getElementById(i).value='');
+  document.querySelectorAll('#mHappyCall input[type=radio]').forEach(r=>r.checked=(r.name==='hcOut'&&r.value==='reached'));
+  document.querySelectorAll('#hcStars .btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('hcCleanRow').style.display=HC.incident?'none':'';
+  document.getElementById('hcFailed').textContent=HC.failed;
+  const cb=document.getElementById('hcCloseBtn'); if(cb) cb.disabled=HC.failed<{{hc_max_failed|default(3)}};
+  hcToggle(); showM('mHappyCall');
+}
+function hcStar(v){HC.sat=v;document.querySelectorAll('#hcStars .btn').forEach(b=>b.classList.toggle('active',+b.dataset.v<=v))}
+function hcVal(n){const r=document.querySelector('#mHappyCall input[name='+n+']:checked');return r?r.value:''}
+function hcToggle(){
+  const reached=hcVal('hcOut')==='reached';
+  document.getElementById('hcReached').style.display=reached?'':'none';
+  document.getElementById('hcCloseBox').style.display=reached?'none':'';
+  document.getElementById('hcHint').textContent=HC.incident?'Khách hài lòng (≥ 3★ và dịch vụ ổn định) → đóng WO và đóng ticket. Chưa hài lòng → đóng WO, mở lại ticket.':'Lưu khi liên hệ được → đóng WO. Khách chưa hài lòng → báo Trưởng nhóm / Điều phối KT.';
+}
+async function hcSave(){
+  const out=hcVal('hcOut');
+  const r=await api('/tech/api/happy-calls/'+HC.id,{outcome:out,satisfaction:HC.sat,service_ok:hcVal('hcSvc'),on_time:hcVal('hcTime'),
+    tech_attitude:hcVal('hcAtt'),clean_site:HC.incident?'':hcVal('hcClean'),contact_name:document.getElementById('hcName').value,
+    contact_phone:document.getElementById('hcPhone').value,note:document.getElementById('hcNote').value});
+  if(!r.ok){toast(r.error||'Lỗi');return}
+  toast(r.closed?(r.satisfied===false?'Đã đóng WO — khách chưa hài lòng, đã báo quản lý kỹ thuật':'Đã happy call, WO đã đóng'):'Đã ghi nhận lần gọi '+r.failed+' không được','ok');
+  setTimeout(()=>location.reload(),700);
+}
+async function hcCloseUnreachable(){
+  const note=document.getElementById('hcNote').value.trim(); if(note.length<3){toast('Nhập lý do đóng ở ô Ghi chú');return}
+  if(!confirm('Đóng WO khi không liên hệ được khách?'))return;
+  const r=await api('/tech/api/happy-calls/'+HC.id,{close_unreachable:true,note});
+  if(!r.ok){toast(r.error||'Lỗi');return} location.reload();
+}
+</script>

@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "LewuTech CSKH",
+    "slug": "lewutech-cskh",
+    "scheme": "lewutechcskh",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/app_icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.lewutech.cskh",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Chụp ảnh sự cố / hiện trường để đính kèm vào yêu cầu hỗ trợ.",
+        "NSPhotoLibraryUsageDescription": "Chọn ảnh có sẵn để đính kèm vào yêu cầu hỗ trợ."
+      }
+    },
+    "android": {
+      "package": "vn.lewutech.cskh",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Chọn ảnh có sẵn để đính kèm vào yêu cầu hỗ trợ.",
+          "cameraPermission": "Chụp ảnh sự cố / hiện trường để đính kèm vào yêu cầu hỗ trợ.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "extra": {
+      "defaultServerUrl": "https://cskh.lewutech.vn"
+    }
+  }
+}

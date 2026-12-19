@@ -1,0 +1,193 @@
+{#- Menu trái dùng chung WMS / CRM / Ticket (hotfix94 đợt 2).
+    Nằm trong repo (thư mục ui/) và được ưu tiên hơn templates/nav.html cũ
+    trên VPS (xem jinja ChoiceLoader trong app.py). Giữ nguyên mọi URL cũ;
+    chỉ gom nhóm theo nghiệp vụ và thêm ô tìm nhanh chứng từ.
+    Quyền hiển thị khớp với điều kiện chặn ở từng route trong app.py. -#}
+{%- set _path = request.path -%}
+{%- set _q = request.args -%}
+{%- set R = role -%}
+{%- set TECH = ['technician','noc','rma'] -%}
+{%- set SALES = ['sales','sales_manager'] -%}
+{%- set ROLE_VN = {'admin':'Quản trị','director':'Ban Giám đốc','sales':'Kinh doanh','sales_manager':'Quản lý KD',
+     'warehouse_central':'Thủ kho tổng','warehouse_branch':'Thủ kho chi nhánh','coordinator':'Điều phối',
+     'technician':'Kỹ thuật viên','team_leader':'Trưởng nhóm KT','noc':'NOC','rma':'RMA','accountant':'Kế toán','viewer':'Chỉ xem'} -%}
+{%- macro item(href, icon, label, active=False, sub=None) -%}
+<a class="nav-item{{ ' active' if active }}" href="{{href}}" data-label="{{label|lower}}{{ ' ' ~ sub|lower if sub }}"{% if sub %} title="{{label}} — {{sub}}"{% endif %}>
+  <span class="nav-icon" aria-hidden="true"><svg class="ic"><use href="#i-{{icon}}"/></svg></span>
+  <span><span class="nav-vi">{{label}}</span>{% if sub %}<span class="nav-en">{{sub}}</span>{% endif %}</span>
+</a>
+{%- endmacro -%}
+{%- macro section(key, label) -%}
+<div class="nav-section" data-sec="{{key}}" onclick="toggleNavSection(this)" role="button" tabindex="0"
+     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleNavSection(this)}">
+  <span>{{label}}</span><span class="nav-section-arrow" aria-hidden="true">▾</span></div>
+{%- endmacro -%}
+<script>window.LW_IDLE_SECONDS={{ idle_timeout|default(300) }};</script>
+<script src="/wms/assets/icons.js?v=10"></script>
+<script src="/wms/assets/chat-widget.js?v=4"></script>
+<style>
+  .sidebar{scrollbar-width:thin}
+  .lw-nav-search{padding:10px 12px 6px;position:relative}
+  .lw-nav-search input{width:100%;box-sizing:border-box;padding:7px 10px 7px 30px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font-size:12px;outline:none}
+  .lw-nav-search input:focus{border-color:var(--accent);background:var(--surface)}
+  .lw-nav-search .ico{position:absolute;left:22px;top:50%;transform:translateY(-35%);font-size:12px;opacity:.55;pointer-events:none}
+  .lw-nav-search kbd{position:absolute;right:20px;top:50%;transform:translateY(-35%);font-size:9px;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:0 4px;background:var(--surface)}
+  .lw-find{margin:0 12px 6px;border:1px solid var(--border);border-radius:8px;background:var(--surface);max-height:320px;overflow-y:auto;display:none;box-shadow:var(--sh)}
+  .lw-find.show{display:block}
+  .lw-find .f-h{font-size:10px;font-weight:700;color:var(--muted);padding:6px 10px 2px;text-transform:uppercase;letter-spacing:.05em}
+  .lw-find button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 10px;cursor:pointer;color:var(--text);font-size:12px;border-radius:6px}
+  .lw-find button:hover,.lw-find button.act{background:var(--surface2)}
+  .lw-find .f-c{font-family:monospace;font-weight:600}
+  .lw-find .f-x{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lw-find .f-e{padding:8px 10px;font-size:11px;color:var(--muted)}
+  .nav-item{padding:7px 16px}
+  .nav-item .nav-en{display:none}   /* mô tả phụ: hiện khi rê chuột (title) và vẫn tìm được bằng ô tìm menu */
+  .nav-item.nf-hidden,.nav-section.nf-hidden{display:none!important}
+  .lw-nav-foot{margin-top:auto;padding:10px 16px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}
+  @media (max-width: 900px){
+    .sidebar{transform:translateX(-100%);box-shadow:0 0 40px rgba(0,0,0,.25)}
+    body.nav-open .sidebar{transform:none}
+    .app-layout{margin-left:0!important}
+    .nav-expand-btn{display:flex!important}
+    body.nav-open .lw-nav-backdrop{display:block}
+    body.nav-open .nav-expand-btn{display:none!important}
+  }
+  .lw-nav-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:99}
+</style>
+<div class="lw-nav-backdrop" onclick="document.body.classList.remove('nav-open')"></div>
+<aside class="sidebar" id="lwSidebar" aria-label="Menu chính">
+  <div class="sidebar-brand">
+    {%- set _b = brand or {} -%}
+    {#- Logo: đặt trên ô màu chủ đạo (logo đã xóa nền trắng / logo cho nền màu); chế độ "Ô trắng" giữ nền trắng — Cấu hình chung › Giao diện -#}
+    {% if _b.logo_url %}<a class="brand-logo has-img{{ ' plate' if _b.logo_mode == 'plate' else '' }}" href="/home" title="Trang chủ" style="text-decoration:none"><img src="{{ _b.logo_url if _b.logo_mode == 'plate' else (_b.logo_on_color_url or _b.logo_url) }}" alt="{{ _b.company_short }}"></a>
+    {% else %}<a class="brand-logo" href="/home" title="Trang chủ" style="text-decoration:none">{{ _b.initials or 'LW' }}</a>{% endif %}
+    <div style="flex:1;min-width:0"><div class="brand-name">{{ _b.company_short or 'LEWUTECH' }}</div><div class="brand-sub">{{ _b.company_tagline or 'Ops Platform' }}</div></div>
+    <button class="nav-collapse-btn" onclick="toggleSidebar()" title="Thu gọn menu" aria-label="Thu gọn menu"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
+  </div>
+  <div class="sidebar-user">
+    <div class="su-avatar">{{ (full_name or username or '?')[:1]|upper }}</div>
+    <div class="su-info"><div class="su-name" title="{{full_name or username}}">{{full_name or username}}</div><div class="su-role">{{ROLE_VN.get(R, R)}}</div></div>
+    <a class="su-logout" href="/wms/logout" title="Đăng xuất" aria-label="Đăng xuất"><svg class="ic"><use href="#i-log-out"/></svg></a>
+  </div>
+
+  <div class="lw-nav-search">
+    <span class="ico" aria-hidden="true"><svg class="ic"><use href="#i-search"/></svg></span>
+    <input id="lwNavSearch" type="search" autocomplete="off" placeholder="Tìm menu hoặc mã phiếu..." aria-label="Tìm menu hoặc mã chứng từ">
+    <kbd>Ctrl K</kbd>
+  </div>
+  <div class="lw-find" id="lwFind" role="listbox"></div>
+
+  {{ item('/home', 'house', 'Trang chủ', _path=='/home') }}
+  {{ item('/chat', 'message-circle', 'Trao đổi nội bộ', _path=='/chat', 'Nhắn riêng · nhóm bộ phận') }}
+  {{ item('/wms/forms', 'files', 'Biểu mẫu', _path=='/wms/forms', 'Biên bản, mẫu tài liệu') }}
+
+  {# ── KINH DOANH: khách hàng → báo giá → hợp đồng → WO kinh doanh → doanh thu ── #}
+  {% if has_crm %}
+  {{ section('crm', 'Kinh doanh') }}
+  {{ item('/crm/dashboard', 'chart-line', 'Dashboard kinh doanh', _path=='/crm/dashboard', 'Doanh thu · SLA báo giá / HĐ') }}
+  {{ item('/crm/customers?status=lead', 'user-plus', 'Khách hàng tiềm năng', _path=='/crm/customers' and _q.get('status')=='lead') }}
+  {{ item('/crm/customers?status=__customers__', 'building-2', 'Khách hàng', (_path=='/crm/customers' and _q.get('status')!='lead') or _path.startswith('/crm/customers/')) }}
+  {{ item('/crm/quotations', 'file-text', 'Báo giá', _path.startswith('/crm/quotations')) }}
+  {{ item('/crm/contracts', 'file-check', 'Hợp đồng', _path.startswith('/crm/contracts')) }}
+  {{ item('/crm/work-orders', 'clipboard-list', 'WO kinh doanh', _path.startswith('/crm/work-orders')) }}
+  {{ item('/crm/revenue', 'wallet', 'Doanh thu', _path=='/crm/revenue') }}
+  {% if not has_ticket %}{{ item('/crm/portal-requests', 'inbox', 'Yêu cầu từ portal', _path=='/crm/portal-requests', 'Khách tự đăng ký · khiếu nại · góp ý') }}{% endif %}
+
+  {# ── DỊCH VỤ & CƯỚC: sau nghiệm thu, dịch vụ thành thuê bao → kỳ cước → thanh toán ── #}
+  {{ section('svc', 'Thuê bao & cước') }}
+  {% if sub_can('sub_view') %}{{ item('/crm/subscribers', 'radio-tower', 'Thuê bao', _path.startswith('/crm/subscribers') and _path!='/crm/subscribers/lookup', 'Kênh / đường truyền · chặn mở') }}{% endif %}
+  {% if R in ('admin','director','accountant','sales_manager','sales') %}{{ item('/crm/billing', 'receipt', 'Cước & công nợ', _path=='/crm/billing', 'Kỳ cước · thanh toán · tồn thu') }}{% endif %}
+  {% endif %}
+
+  {# ── KỸ THUẬT ── #}
+  {% if R not in SALES %}
+  {{ section('tech', 'Kỹ thuật') }}
+  {% if R != 'accountant' %}{{ item('/tech/dashboard', 'gauge', 'Dashboard kỹ thuật', _path=='/tech/dashboard', 'SLA thực hiện WO') }}{% endif %}
+  {% if R in TECH or R=='team_leader' %}{{ item('/wms/workorders?mine=1', 'user-check', 'WO của tôi', _path=='/wms/workorders' and _q.get('mine')=='1') }}{% endif %}
+  {{ item('/wms/workorders', 'wrench', 'WO kỹ thuật', _path.startswith('/wms/workorders') and _q.get('mine')!='1') }}
+  {{ item('/wms/rma', 'shield-check', 'Bảo hành / RMA', _path=='/wms/rma') }}
+  {% if not has_ticket and sub_can('sub_view') %}{{ item('/crm/subscribers/lookup', 'search', 'Tra cứu thuê bao', _path=='/crm/subscribers/lookup', 'Mã TB · dịch vụ · POP · thiết bị kết cuối') }}{% endif %}
+  {% endif %}
+
+  {# ── CHĂM SÓC KHÁCH HÀNG (module 'ticket', phân quyền ở Cấu hình chung › Phân quyền) ── #}
+  {% if has_ticket %}
+  {{ section('cskh', 'Chăm sóc khách hàng') }}
+  {{ item('/ticket/dashboard', 'headset', 'Dashboard CSKH', _path=='/ticket/dashboard', 'SLA ticket hỗ trợ') }}
+  {{ item('/ticket/list', 'ticket', 'Ticket sự cố', _path=='/ticket/list' or (_path.startswith('/ticket/') and _path!='/ticket/dashboard')) }}
+  {% set _ck = cskh or {} %}{% if _ck.get('happy_call') or _ck.get('happy_call_close') %}{{ item('/tech/happy-calls', 'phone', 'Happy call', _path=='/tech/happy-calls', 'Gọi khách sau triển khai / sự cố') }}{% endif %}
+  {% if sub_can('sub_view') %}{{ item('/crm/subscribers/lookup', 'search', 'Tra cứu thuê bao', _path=='/crm/subscribers/lookup', 'Mã TB · dịch vụ · POP · thiết bị kết cuối') }}{% endif %}
+  {{ item('/crm/portal-requests', 'inbox', 'Yêu cầu từ portal', _path=='/crm/portal-requests', 'Khách tự đăng ký · khiếu nại · góp ý') }}
+  {% if not has_crm and sub_can('sub_view') %}{{ item('/crm/subscribers', 'radio-tower', 'Thuê bao', _path.startswith('/crm/subscribers') and _path!='/crm/subscribers/lookup') }}{% endif %}
+  {% endif %}
+
+  {# ── KHO VẬT TƯ ── #}
+  {% if has_wms and R not in SALES %}
+  {{ section('wms', 'Kho vật tư') }}
+  {{ item('/wms/dashboard', 'layout-dashboard', 'Dashboard kho', _path=='/wms/dashboard', 'Tồn kho · nhập xuất') }}
+  {{ item('/wms/stock', 'boxes', 'Tồn kho', _path in ('/wms/stock','/wms/serials')) }}
+  {% if R not in TECH %}{{ item('/wms/movements', 'arrow-right-left', 'Phiếu nhập / xuất', _path.startswith('/wms/movements')) }}{% endif %}
+  {% if R not in TECH and R != 'team_leader' %}{{ item('/wms/subscriptions', 'radio-tower', 'Thuê bao đầu vào', _path=='/wms/subscriptions') }}{% endif %}
+  {% if R in ['admin','director','warehouse_central','warehouse_branch','team_leader','coordinator'] %}{{ item('/wms/stock-requests', 'clipboard-list', 'Yêu cầu xuất kho', _path=='/wms/stock-requests', 'Theo WO kỹ thuật') }}{% endif %}
+  {% if R in ['admin','director','warehouse_central','warehouse_branch','team_leader','accountant'] %}{{ item('/wms/stocktakes', 'list-checks', 'Kiểm kê kho', _path.startswith('/wms/stocktakes'), 'Điều chỉnh tồn') }}{% endif %}
+  {{ item('/wms/reports', 'chart-column', 'Báo cáo kho', _path=='/wms/reports') }}
+  {% endif %}
+
+  {# ── MUA HÀNG ── #}
+  {% if has_procurement %}
+  {%- set _tab = _q.get('tab','pr') if _path=='/wms/procurement' else '' -%}
+  {{ section('proc', 'Mua hàng') }}
+  {{ item('/wms/procurement?tab=pr', 'shopping-cart', 'Yêu cầu mua (PR)', _tab=='pr') }}
+  {{ item('/wms/procurement?tab=po', 'scroll-text', 'Đơn đặt hàng (PO)', _tab=='po') }}
+  {{ item('/wms/procurement?tab=grn', 'inbox', 'Nhận hàng', _tab=='grn') }}
+  {{ item('/wms/procurement?tab=invoice', 'receipt', 'Hóa đơn NCC', _tab=='invoice') }}
+  {{ item('/wms/procurement?tab=return', 'undo-2', 'Trả hàng NCC', _tab=='return') }}
+  {{ item('/wms/procurement?tab=congno', 'credit-card', 'Công nợ NCC', _tab=='congno') }}
+  {% endif %}
+  {% if R in ['admin','director','accountant'] %}
+  {{ section('acc', 'Kế toán') }}
+  {{ item('/wms/costing', 'calculator', 'Giá vốn & lợi nhuận', _path=='/wms/costing', 'Bình quân gia quyền') }}
+  {{ item('/wms/misa', 'notebook-tabs', 'Kết nối MISA', _path=='/wms/misa', 'Ghép mã · xuất chứng từ') }}
+  {% endif %}
+
+  {# ── DANH MỤC ── #}
+  {%- set _cat_any = (R not in TECH and R != 'team_leader') or has_crm -%}
+  {% if _cat_any %}
+  {{ section('catalog', 'Danh mục') }}
+  {% if R not in TECH and R != 'team_leader' and R not in SALES %}
+  {{ item('/wms/products', 'package', 'Sản phẩm / vật tư', _path=='/wms/products') }}
+  {{ item('/wms/categories', 'layers', 'Danh mục sản phẩm', _path=='/wms/categories') }}
+  {{ item('/wms/suppliers', 'factory', 'Nhà cung cấp', _path=='/wms/suppliers') }}
+  {{ item('/wms/warehouses', 'warehouse', 'Kho', _path=='/wms/warehouses') }}
+  {% endif %}
+  {% if is_super %}
+  {{ item('/wms/product-groups', 'puzzle', 'Nhóm sản phẩm', _path=='/wms/product-groups') }}
+  {{ item('/wms/uoms', 'ruler', 'Đơn vị tính', _path=='/wms/uoms') }}
+  {{ item('/wms/warehouse-types', 'tag', 'Loại kho', _path=='/wms/warehouse-types') }}
+  {% endif %}
+  {% if has_crm or R == 'warehouse_central' %}
+  {{ item('/crm/services', 'briefcase-business', 'Dịch vụ', _path=='/crm/services') }}
+  {{ item('/crm/service-groups', 'archive', 'Nhóm dịch vụ', _path=='/crm/service-groups') }}
+  {{ item('/crm/settings/provinces', 'map', 'Mã tỉnh / thành', _path=='/crm/settings/provinces') }}
+  {% endif %}
+  {% endif %}
+
+  {# ── HỆ THỐNG ── #}
+  {%- set _can_import = not is_readonly and R not in TECH and R not in SALES -%}
+  {% if is_admin or _can_import %}
+  {{ section('sys', 'Hệ thống') }}
+  {% if _can_import %}{{ item('/wms/import', 'upload', 'Import Excel', _path=='/wms/import') }}{% endif %}
+  {% if is_admin %}
+  {{ item('/wms/users', 'users', 'Người dùng', _path=='/wms/users') }}
+  {{ item('/wms/settings', 'settings', 'Cấu hình chung', _path=='/wms/settings', 'Ngân hàng · tỷ giá USD') }}
+  {{ item('/wms/backups', 'archive', 'Sao lưu & phục hồi', _path=='/wms/backups', 'CSDL · tệp đính kèm') }}
+  {{ item('/wms/tax-rates', 'percent', 'Thuế VAT', _path=='/wms/tax-rates') }}
+  {{ item('/wms/activity-log', 'history', 'Nhật ký hoạt động', _path=='/wms/activity-log') }}
+  {% endif %}
+  {% endif %}
+
+  <div class="lw-nav-foot">Mẹo: bấm biểu tượng <svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> cạnh mã phiếu để xem nhanh · Ctrl K để tìm</div>
+</aside>
+{% if is_readonly %}<script>document.body.dataset.readonly='1';</script>{% endif %}
+<script>/* khôi phục sớm vị trí cuộn menu (tránh nháy); ui-shell.js chỉnh lại sau khi thu gọn nhóm */try{var _v=sessionStorage.getItem('lwNavScroll');if(_v)document.getElementById('lwSidebar').scrollTop=+_v;}catch(e){}</script>
+<script src="/wms/assets/ui-shell.js?v=97"></script>
+<script src="/wms/assets/ux.js?v=8" defer></script>

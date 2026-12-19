@@ -1,0 +1,18 @@
+{#- Bảng giải trình thanh toán theo tháng (lwt/crm/billing.py) — dùng ở trang khách hàng, hợp đồng, thuê bao. -#}
+{% macro money(v) -%}{{ '{:,.0f}'.format((v or 0)|float).replace(',', '.') }}{%- endmacro %}
+{% macro statement(rows, show_due=True) %}
+<div style="overflow-x:auto;width:0;min-width:100%"><table class="bill-st">
+  <thead><tr><th>Tháng</th><th>Nợ đầu kỳ (1)</th><th>Tiền khách trả (2)</th><th>Cước PS + VAT (4)</th><th>Khuyến mại (5)</th><th>Điều chỉnh (6)</th>{% if show_due %}<th>Phải trả (4+5+6)</th>{% endif %}<th>Nợ cuối kỳ</th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td>{{ r.period.strftime('%m/%Y') }}</td>
+    <td>{{ money(r.opening) }}</td><td>{{ money(r.paid) }}</td><td>{{ money(r.charge) }}</td>
+    <td>{{ money(r.promo) }}</td><td>{{ money(r.adjust) }}</td>{% if show_due %}<td>{{ money(r.due) }}</td>{% endif %}
+    <td style="font-weight:600;color:{{ 'var(--red)' if r.closing > 0 else 'var(--green)' if r.closing < 0 else 'inherit' }}">{{ money(r.closing) }}</td>
+  </tr>{% else %}<tr><td colspan="8" class="empty">Chưa có cước / thanh toán</td></tr>{% endfor %}</tbody>
+</table></div>
+<style>
+.bill-st td,.bill-st th{text-align:right;white-space:nowrap;font-size:12px}
+.bill-st td:first-child,.bill-st th:first-child{text-align:left}
+.bill-st td:first-child{font-family:monospace}
+</style>
+{% endmacro %}
