@@ -172,8 +172,15 @@ jobs:
           set -euo pipefail
           WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
           if [[ -z "$WORKSPACE" ]]; then echo '::error::Xcode workspace not found'; exit 1; fi
-          SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | jq -r '.workspace.schemes[0]')
-          if [[ -z "$SCHEME" || "$SCHEME" == "null" ]]; then echo '::error::Xcode scheme not found'; exit 1; fi
+          SCHEME="LewuTech"
+          AVAILABLE_SCHEMES=$(xcodebuild -list -json -workspace "$WORKSPACE" | jq -r '.workspace.schemes[]')
+          echo "Available schemes:"
+          echo "$AVAILABLE_SCHEMES"
+          echo "Selected app scheme: $SCHEME"
+          if ! grep -Fxq "$SCHEME" <<< "$AVAILABLE_SCHEMES"; then
+            echo "::error::App scheme '$SCHEME' not found in workspace"
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/ios-archive"
           xcodebuild \
             -workspace "$WORKSPACE" \
