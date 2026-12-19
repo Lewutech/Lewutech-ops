@@ -48,7 +48,7 @@ jobs:
   build-ios:
     needs: prepare
     name: iOS - ${{ matrix.label }}
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 90
     strategy:
       fail-fast: false
