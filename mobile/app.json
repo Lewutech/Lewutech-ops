@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "LewuTech",
@@ -10,6 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "vn.lewutech.ops",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSCameraUsageDescription": "LewuTech dùng camera để quét mã serial/QR và chụp ảnh hiện trường.",
         "NSPhotoLibraryUsageDescription": "LewuTech cần truy cập thư viện ảnh để đính kèm ảnh hiện trường, biên bản."
@@ -34,6 +36,16 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ],
       [
         "expo-camera",
         {
