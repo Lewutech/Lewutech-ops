@@ -330,7 +330,30 @@ jobs:
             echo "::error::Archive profile does not contain aps-environment=production"
             exit 1
           fi
+          echo "===== ARCHIVE APP SIGNED ENTITLEMENTS ====="
 
+          codesign -d --entitlements :- "$APP_PATH" \
+            > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null
+
+          echo "App Push Notifications entitlement:"
+
+          APP_APS=$(/usr/libexec/PlistBuddy \
+            -c 'Print :aps-environment' \
+            "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true)
+
+          echo "${APP_APS:-MISSING}"
+
+          echo "App application identifier:"
+
+          /usr/libexec/PlistBuddy \
+            -c 'Print :application-identifier' \
+            "$RUNNER_TEMP/app-entitlements.plist" || true
+
+          echo "App team identifier:"
+
+          /usr/libexec/PlistBuddy \
+            -c 'Print :com.apple.developer.team-identifier' \
+            "$RUNNER_TEMP/app-entitlements.plist" || true
       - name: Export signed IPA
         working-directory: ${{ matrix.directory }}
         shell: bash
