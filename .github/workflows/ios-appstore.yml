@@ -255,14 +255,21 @@ jobs:
           ruby <<'RUBY'
           require 'xcodeproj'
 
-          project_path = Dir.glob('*.xcodeproj').first
-          raise 'Xcode project not found' unless project_path
+          project_path = Dir.glob('*.xcodeproj').find do |path|
+            File.basename(path, '.xcodeproj') == 'LewuTech'
+          end
+
+          raise 'LewuTech.xcodeproj not found' unless project_path
 
           project = Xcodeproj::Project.open(project_path)
 
-          target = project.targets.find { |t| t.name == 'LewuTech' }
-          raise 'LewuTech target not found' unless target
+          target = project.targets.find do |t|
+            t.name == 'LewuTech'
+          end
 
+          raise 'LewuTech app target not found' unless target
+
+          # Chỉ cấu hình signing thủ công cho ứng dụng chính.
           target.build_configurations.each do |config|
             settings = config.build_settings
 
@@ -273,8 +280,30 @@ jobs:
             settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'vn.lewutech.ops'
           end
 
+          # Đảm bảo các target Pods không bị ép dùng profile của ứng dụng.
+          pods_project_path = 'Pods/Pods.xcodeproj'
+
+          if File.exist?(pods_project_path)
+            pods_project = Xcodeproj::Project.open(pods_project_path)
+
+            pods_project.targets.each do |pod_target|
+              pod_target.build_configurations.each do |config|
+                settings = config.build_settings
+
+                settings['CODE_SIGN_STYLE'] = 'Automatic'
+                settings['PROVISIONING_PROFILE_SPECIFIER'] = ''
+                settings['PROVISIONING_PROFILE'] = ''
+                settings['CODE_SIGN_IDENTITY'] = ''
+              end
+            end
+
+            pods_project.save
+          end
+
           project.save
-          puts 'Signing configured for LewuTech app target.'
+
+          puts 'Signing configured for LewuTech app target only.'
+          puts 'Pods targets are not assigned the app provisioning profile.'
           RUBY
 
       - name: Verify Xcode scheme
