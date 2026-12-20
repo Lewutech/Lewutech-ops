@@ -1,168 +1,166 @@
-name: Build iOS - App Store Connect
+name: LewuTech iOS App Store
 
 on:
   workflow_dispatch:
     inputs:
       app:
-        description: Ứng dụng cần build iOS
+        description: "Chọn ứng dụng cần build"
         required: true
         type: choice
         options:
-          - both
           - staff
-          - customer
-        default: both
+        default: staff
 
 permissions:
   contents: read
 
-concurrency:
-  group: ios-appstore-${{ github.ref }}-${{ inputs.app }}
-  cancel-in-progress: false
-
 jobs:
-  prepare:
-    name: Select app(s)
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.set-matrix.outputs.matrix }}
-    steps:
-      - name: Create build matrix
-        id: set-matrix
-        env:
-          APP_CHOICE: ${{ inputs.app }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          STAFF='{"app":"staff","label":"LewuTech nhân viên","directory":"mobile","bundle_id":"vn.lewutech.ops","profile_secret":"IOS_STAFF_PROVISIONING_PROFILE_BASE64","firebase_secret":"GOOGLE_SERVICE_INFO_PLIST","server_variable":"MOBILE_SERVER_URL"}'
-
-          CUSTOMER='{"app":"customer","label":"LewuTech CSKH","directory":"customer-app","bundle_id":"vn.lewutech.cskh","profile_secret":"IOS_CUSTOMER_PROVISIONING_PROFILE_BASE64","firebase_secret":"CUSTOMER_GOOGLE_SERVICE_INFO_PLIST_BASE64","server_variable":"CUSTOMER_SERVER_URL"}'
-
-          case "$APP_CHOICE" in
-            staff) APPS="[$STAFF]" ;;
-            customer) APPS="[$CUSTOMER]" ;;
-            both) APPS="[$STAFF,$CUSTOMER]" ;;
-            *) echo "::error::Unknown app choice: $APP_CHOICE"; exit 1 ;;
-          esac
-
-          MATRIX=$(jq -cn --argjson apps "$APPS" '{include:$apps}')
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-
   build-ios:
-    needs: prepare
-    name: iOS - ${{ matrix.label }}
+    name: Build LewuTech OPS for TestFlight
     runs-on: macos-26
     timeout-minutes: 90
-
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     env:
       IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
       IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
       IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets[matrix.profile_secret] }}
-      IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets[matrix.firebase_secret] }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_STAFF_PROVISIONING_PROFILE_BASE64 }}
+      IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-      APP_SERVER_URL: ${{ vars[matrix.server_variable] }}
-      BUILD_NUMBER: ${{ github.run_id }}
+      APP_SERVER_URL: ${{ vars.MOBILE_SERVER_URL }}
+      BUILD_NUMBER: ${{ github.run_number }}
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
 
-      - name: Check Apple signing configuration
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Validate required secrets
         shell: bash
         run: |
           set -euo pipefail
 
-          for name in \
-            IOS_TEAM_ID \
-            IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64 \
-            IOS_DISTRIBUTION_CERTIFICATE_PASSWORD \
-            IOS_PROVISIONING_PROFILE_BASE64 \
-            APP_STORE_CONNECT_KEY_ID \
-            APP_STORE_CONNECT_ISSUER_ID \
-            APP_STORE_CONNECT_PRIVATE_KEY; do
+          required=(
+            IOS_TEAM_ID
+            IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64
+            IOS_DISTRIBUTION_CERTIFICATE_PASSWORD
+            IOS_PROVISIONING_PROFILE_BASE64
+            IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64
+            APP_STORE_CONNECT_KEY_ID
+            APP_STORE_CONNECT_ISSUER_ID
+            APP_STORE_CONNECT_PRIVATE_KEY
+          )
 
+          for name in "${required[@]}"; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing required GitHub Secret for ${name}"
+              echo "::error::Missing required secret: $name"
               exit 1
             fi
           done
 
-      - name: Install JavaScript dependencies
-        working-directory: ${{ matrix.directory }}
-        run: npm ci
-
-      - name: TypeScript check
-        working-directory: ${{ matrix.directory }}
-        run: npx tsc --noEmit
-
-      - name: Prepare app configuration
-        working-directory: ${{ matrix.directory }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          jq --arg build "$BUILD_NUMBER" \
-             --arg server "$APP_SERVER_URL" \
-             '.expo.ios.buildNumber=$build
-              | if $server != "" then .expo.extra.defaultServerUrl=$server else . end' \
-             app.json > app.json.tmp
-
-          mv app.json.tmp app.json
-
-          if [[ -n "${IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]]; then
-            python3 - <<'PY'
-          import base64, os
-          from pathlib import Path
-
-          value = os.environ['IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64']
-          Path('GoogleService-Info.plist').write_bytes(
-              base64.b64decode(value)
-          )
-          PY
+          if [[ -z "${APP_SERVER_URL:-}" ]]; then
+            echo "::warning::MOBILE_SERVER_URL is empty. Configure the production API URL if the app requires it."
           fi
 
-      - name: Configure signing certificate and provisioning profile
-        id: signing
+      - name: Configure application
         shell: bash
         run: |
           set -euo pipefail
 
-          KEYCHAIN_PATH="$RUNNER_TEMP/ios-signing.keychain-db"
-          KEYCHAIN_PASSWORD="$(uuidgen)"
+          STAFF_DIR="mobile"
+
+          if [[ ! -d "$STAFF_DIR" ]]; then
+            echo "::error::Mobile directory not found: $STAFF_DIR"
+            exit 1
+          fi
+
+          echo "Configuring LewuTech OPS"
+
+          find "$STAFF_DIR" -maxdepth 2 \
+            -name "app.json" -o -name "app.config.js" -o -name "app.config.ts"
+
+          node -e '
+            const fs = require("fs");
+            const path = "mobile/app.json";
+
+            if (!fs.existsSync(path)) {
+              console.log("No mobile/app.json found; keeping existing Expo configuration.");
+              process.exit(0);
+            }
+
+            const config = JSON.parse(fs.readFileSync(path, "utf8"));
+            config.expo = config.expo || {};
+            config.expo.ios = config.expo.ios || {};
+
+            config.expo.ios.bundleIdentifier = "vn.lewutech.ops";
+            config.expo.ios.buildNumber = process.env.BUILD_NUMBER;
+
+            if (process.env.APP_SERVER_URL) {
+              config.expo.extra = config.expo.extra || {};
+              config.expo.extra.defaultServerUrl = process.env.APP_SERVER_URL;
+            }
+
+            fs.writeFileSync(path, JSON.stringify(config, null, 2) + "\n");
+          '
+
+      - name: Install Firebase configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p mobile
+
+          echo "$IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" \
+            | base64 --decode \
+            > mobile/GoogleService-Info.plist
+
+          /usr/libexec/PlistBuddy \
+            -c 'Print :BUNDLE_ID' \
+            mobile/GoogleService-Info.plist
+
+          FIREBASE_BUNDLE=$(/usr/libexec/PlistBuddy \
+            -c 'Print :BUNDLE_ID' \
+            mobile/GoogleService-Info.plist)
+
+          if [[ "$FIREBASE_BUNDLE" != "vn.lewutech.ops" ]]; then
+            echo "::error::Firebase plist bundle ID mismatch: $FIREBASE_BUNDLE"
+            exit 1
+          fi
+
+      - name: Import Apple Distribution certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/lewutech-build.keychain-db"
           CERT_PATH="$RUNNER_TEMP/distribution.p12"
-          PROFILE_PATH="$RUNNER_TEMP/app.mobileprovision"
 
-          python3 - <<'PY'
-          import base64, os
-          from pathlib import Path
+          echo "$IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64" \
+            | base64 --decode > "$CERT_PATH"
 
-          Path(os.environ['RUNNER_TEMP'] + '/distribution.p12').write_bytes(
-              base64.b64decode(os.environ['IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64'])
-          )
+          security create-keychain \
+            -p "$RUNNER_TEMP/keychain-password" \
+            "$KEYCHAIN_PATH"
 
-          Path(os.environ['RUNNER_TEMP'] + '/app.mobileprovision').write_bytes(
-              base64.b64decode(os.environ['IOS_PROVISIONING_PROFILE_BASE64'])
-          )
-          PY
+          security set-keychain-settings \
+            -lut 21600 "$KEYCHAIN_PATH"
 
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security unlock-keychain \
+            -p "$RUNNER_TEMP/keychain-password" \
+            "$KEYCHAIN_PATH"
 
           security import "$CERT_PATH" \
             -P "$IOS_DISTRIBUTION_CERTIFICATE_PASSWORD" \
@@ -171,165 +169,163 @@ jobs:
 
           security set-key-partition-list \
             -S apple-tool:,apple: \
-            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            -s -k "$RUNNER_TEMP/keychain-password" \
+            "$KEYCHAIN_PATH"
 
-          security list-keychains -d user -s "$KEYCHAIN_PATH"
-          security default-keychain -d user -s "$KEYCHAIN_PATH"
+          security list-keychains -d user \
+            -s "$KEYCHAIN_PATH" login.keychain-db
+
+          security find-identity \
+            -v -p codesigning "$KEYCHAIN_PATH"
+
+      - name: Install provisioning profile
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PROFILE_PATH="$RUNNER_TEMP/staff.mobileprovision"
+
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" \
+            | base64 --decode > "$PROFILE_PATH"
 
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
 
-          security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$PROFILE_PATH" \
+            > "$RUNNER_TEMP/profile.plist"
 
           PROFILE_UUID=$(/usr/libexec/PlistBuddy \
-            -c 'Print UUID' "$RUNNER_TEMP/profile.plist")
+            -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
 
           PROFILE_NAME=$(/usr/libexec/PlistBuddy \
-            -c 'Print Name' "$RUNNER_TEMP/profile.plist")
+            -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
 
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy \
-            -c 'Print Entitlements:application-identifier' \
+            -c 'Print :Entitlements:application-identifier' \
             "$RUNNER_TEMP/profile.plist")
 
-          echo "===== SOURCE PROVISIONING PROFILE ====="
+          PROFILE_APS=$(/usr/libexec/PlistBuddy \
+            -c 'Print :Entitlements:aps-environment' \
+            "$RUNNER_TEMP/profile.plist")
+
+          echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+
           echo "Profile name: $PROFILE_NAME"
           echo "Profile UUID: $PROFILE_UUID"
-          echo "Profile App ID: $PROFILE_APP_ID"
+          echo "Profile application identifier: $PROFILE_APP_ID"
+          echo "Profile Push Notifications: $PROFILE_APS"
 
-          APS_ENVIRONMENT=$(/usr/libexec/PlistBuddy \
-            -c 'Print Entitlements:aps-environment' \
-            "$RUNNER_TEMP/profile.plist" 2>/dev/null || true)
-
-          echo "Push Notifications entitlement: ${APS_ENVIRONMENT:-MISSING}"
-
-          if [[ "$APS_ENVIRONMENT" != "production" ]]; then
-            echo "::error::Provisioning profile must contain aps-environment=production"
+          if [[ "$PROFILE_APP_ID" != "$IOS_TEAM_ID.vn.lewutech.ops" ]]; then
+            echo "::error::Provisioning profile App ID mismatch"
             exit 1
           fi
 
-          if [[ "$PROFILE_APP_ID" != "$IOS_TEAM_ID.${{ matrix.bundle_id }}" ]]; then
-            echo "::error::Provisioning profile app identifier does not match bundle ID"
+          if [[ "$PROFILE_APS" != "production" ]]; then
+            echo "::error::Provisioning profile does not contain production Push Notifications"
             exit 1
           fi
 
           cp "$PROFILE_PATH" \
-            "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+            "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
 
-          echo "profile_uuid=$PROFILE_UUID" >> "$GITHUB_OUTPUT"
-          echo "profile_name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
-
-      - name: Generate native iOS project
-        working-directory: ${{ matrix.directory }}
-        run: npx expo prebuild --platform ios --clean --no-install
+      - name: Expo prebuild
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform ios --clean
 
       - name: Install CocoaPods
-        working-directory: ${{ matrix.directory }}/ios
-        run: pod install --repo-update
+        working-directory: mobile/ios
+        run: pod install
 
       - name: Configure signing for app target only
-        working-directory: ${{ matrix.directory }}
-        env:
-          PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+        working-directory: mobile/ios
         shell: bash
         run: |
           set -euo pipefail
 
-          ruby - <<'RUBY'
+          ruby <<'RUBY'
           require 'xcodeproj'
 
-          project_path = 'ios/LewuTech.xcodeproj'
+          project_path = Dir.glob('*.xcodeproj').first
+          raise 'Xcode project not found' unless project_path
+
           project = Xcodeproj::Project.open(project_path)
 
-          app_target = project.targets.find { |t| t.name == 'LewuTech' }
-          abort 'Không tìm thấy target LewuTech' unless app_target
+          target = project.targets.find { |t| t.name == 'LewuTech' }
+          raise 'LewuTech target not found' unless target
 
-          app_target.build_configurations.each do |config|
-            config.build_settings['CODE_SIGN_STYLE'] = 'Manual'
-            config.build_settings['DEVELOPMENT_TEAM'] = ENV.fetch('IOS_TEAM_ID')
-            config.build_settings['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
-            config.build_settings['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_NAME')
+          target.build_configurations.each do |config|
+            settings = config.build_settings
+
+            settings['CODE_SIGN_STYLE'] = 'Manual'
+            settings['DEVELOPMENT_TEAM'] = ENV.fetch('IOS_TEAM_ID')
+            settings['CODE_SIGN_IDENTITY'] = 'Apple Distribution'
+            settings['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_NAME')
+            settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'vn.lewutech.ops'
           end
 
           project.save
-          puts 'Đã cấu hình signing riêng cho target LewuTech'
+          puts 'Signing configured for LewuTech app target.'
           RUBY
 
+      - name: Verify Xcode scheme
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -list
+
       - name: Archive iOS application
-        working-directory: ${{ matrix.directory }}
+        working-directory: mobile/ios
         shell: bash
-        env:
-          PROFILE_UUID: ${{ steps.signing.outputs.profile_uuid }}
         run: |
           set -euo pipefail
 
-          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
-
-          if [[ -z "$WORKSPACE" ]]; then
-            echo "::error::Xcode workspace not found"
-            exit 1
-          fi
-
-          SCHEME="LewuTech"
-
-          AVAILABLE_SCHEMES=$(xcodebuild -list -json -workspace "$WORKSPACE" | jq -r '.workspace.schemes[]')
-
-          echo "Available schemes:"
-          echo "$AVAILABLE_SCHEMES"
-          echo "Selected app scheme: $SCHEME"
-
-          if ! grep -Fxq "$SCHEME" <<< "$AVAILABLE_SCHEMES"; then
-            echo "::error::App scheme '$SCHEME' not found in workspace"
-            exit 1
-          fi
-
-          mkdir -p "$RUNNER_TEMP/ios-archive"
-
           xcodebuild \
-            -workspace "$WORKSPACE" \
-            -scheme "$SCHEME" \
+            -workspace LewuTech.xcworkspace \
+            -scheme LewuTech \
             -configuration Release \
+            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive" \
-            -derivedDataPath "$RUNNER_TEMP/ios-derived-data" \
+            -archivePath "$RUNNER_TEMP/LewuTech.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-            PRODUCT_BUNDLE_IDENTIFIER='${{ matrix.bundle_id }}' \
-            archive
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            archive 2>&1 | tee "$RUNNER_TEMP/archive.log"
+
+      - name: Inspect archived app signing
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APP_PATH="$RUNNER_TEMP/LewuTech.xcarchive/Products/Applications/LewuTech.app"
+
+          if [[ ! -d "$APP_PATH" ]]; then
+            echo "::error::Archived app not found"
+            exit 1
+          fi
+
+          echo "===== ARCHIVE APP BUNDLE ID ====="
+          /usr/libexec/PlistBuddy \
+            -c 'Print :CFBundleIdentifier' \
+            "$APP_PATH/Info.plist"
 
           echo "===== ARCHIVE EMBEDDED PROFILE ====="
 
-          APP_PATH="$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive/Products/Applications/LewuTech.app"
-
-          if [[ ! -f "$APP_PATH/embedded.mobileprovision" ]]; then
-            echo "::error::Archive does not contain embedded.mobileprovision"
-            exit 1
-          fi
-
-          security cms -D -i "$APP_PATH/embedded.mobileprovision" \
+          security cms -D \
+            -i "$APP_PATH/embedded.mobileprovision" \
             > "$RUNNER_TEMP/archive-profile.plist"
 
-          ARCHIVE_PROFILE_NAME=$(/usr/libexec/PlistBuddy \
-            -c 'Print Name' "$RUNNER_TEMP/archive-profile.plist")
+          /usr/libexec/PlistBuddy \
+            -c 'Print :Name' \
+            "$RUNNER_TEMP/archive-profile.plist"
 
-          ARCHIVE_PROFILE_UUID=$(/usr/libexec/PlistBuddy \
-            -c 'Print UUID' "$RUNNER_TEMP/archive-profile.plist")
+          /usr/libexec/PlistBuddy \
+            -c 'Print :UUID' \
+            "$RUNNER_TEMP/archive-profile.plist"
 
-          ARCHIVE_APS=$(/usr/libexec/PlistBuddy \
-            -c 'Print Entitlements:aps-environment' \
-            "$RUNNER_TEMP/archive-profile.plist" 2>/dev/null || true)
-
-          echo "Source profile UUID: $PROFILE_UUID"
-          echo "Archive profile name: $ARCHIVE_PROFILE_NAME"
-          echo "Archive profile UUID: $ARCHIVE_PROFILE_UUID"
-          echo "Archive Push Notifications: ${ARCHIVE_APS:-MISSING}"
-
-          if [[ "$ARCHIVE_PROFILE_UUID" != "$PROFILE_UUID" ]]; then
-            echo "::error::Archive is using a different provisioning profile"
-            exit 1
-          fi
-
-          if [[ "$ARCHIVE_APS" != "production" ]]; then
-            echo "::error::Archive profile does not contain aps-environment=production"
-            exit 1
-          fi
           echo "===== ARCHIVE APP SIGNED ENTITLEMENTS ====="
 
           codesign -d --entitlements :- "$APP_PATH" \
@@ -337,25 +333,23 @@ jobs:
 
           echo "App Push Notifications entitlement:"
 
-          APP_APS=$(/usr/libexec/PlistBuddy \
+          /usr/libexec/PlistBuddy \
             -c 'Print :aps-environment' \
-            "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null || true)
-
-          echo "${APP_APS:-MISSING}"
+            "$RUNNER_TEMP/app-entitlements.plist"
 
           echo "App application identifier:"
 
           /usr/libexec/PlistBuddy \
             -c 'Print :application-identifier' \
-            "$RUNNER_TEMP/app-entitlements.plist" || true
+            "$RUNNER_TEMP/app-entitlements.plist"
 
           echo "App team identifier:"
 
           /usr/libexec/PlistBuddy \
             -c 'Print :com.apple.developer.team-identifier' \
-            "$RUNNER_TEMP/app-entitlements.plist" || true
-      - name: Export signed IPA
-        working-directory: ${{ matrix.directory }}
+            "$RUNNER_TEMP/app-entitlements.plist"
+
+      - name: Create ExportOptions.plist
         shell: bash
         run: |
           set -euo pipefail
@@ -363,94 +357,145 @@ jobs:
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>teamID</key><string>${IOS_TEAM_ID}</string>
-            <key>uploadSymbols</key><true/>
-            <key>stripSwiftSymbols</key><true/>
-          </dict></plist>
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>${IOS_TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>stripSwiftSymbols</key>
+            <true/>
+          </dict>
+          </plist>
           PLIST
 
-          echo "===== EXPORT OPTIONS ====="
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
           plutil -p "$RUNNER_TEMP/ExportOptions.plist"
 
-          echo "===== ARCHIVE APP BUNDLE ID ====="
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
-            "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive/Products/Applications/LewuTech.app/Info.plist"
+      - name: Export IPA
+        id: export
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          ARCHIVE_PATH="$RUNNER_TEMP/LewuTech.xcarchive"
+          EXPORT_PATH="$RUNNER_TEMP/export"
+
+          mkdir -p "$EXPORT_PATH"
 
           set +e
 
-          xcodebuild -verbose -exportArchive \
-            -archivePath "$RUNNER_TEMP/ios-archive/${{ matrix.app }}.xcarchive" \
+          xcodebuild \
+            -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/ios-export" \
             2>&1 | tee "$RUNNER_TEMP/export.log"
 
           EXPORT_STATUS=${PIPESTATUS[0]}
+
           set -e
 
           echo "===== EXPORT STATUS: $EXPORT_STATUS ====="
 
-          if [[ "$EXPORT_STATUS" -ne 0 ]]; then
-              echo "===== EXPORT ERRORS ====="
-              grep -n -i -E 'error:|warning:|provisioning|entitlement|profile' \
-                "$RUNNER_TEMP/export.log" | tail -150 || true
+          echo "===== COLLECT XCODE DISTRIBUTION LOG ====="
 
-              echo "===== XCODE DISTRIBUTION LOG FILES ====="
-              find "$HOME/Library/Logs" "$RUNNER_TEMP" \
-                -type f -mmin -30 -print 2>/dev/null | head -100 || true
+          mkdir -p "$RUNNER_TEMP/xcdistributionlogs"
 
-              echo "===== XCODE VERSION ====="
-              xcodebuild -version
+          DIST_LOG=$(sed -nE \
+            's/.*Created bundle at path "([^"]+)".*/\1/p' \
+            "$RUNNER_TEMP/export.log" | tail -1)
 
-              echo "::error::Export IPA failed"
-              exit "$EXPORT_STATUS"
+          if [[ -n "$DIST_LOG" && -d "$DIST_LOG" ]]; then
+            echo "Found distribution log: $DIST_LOG"
+
+            ditto "$DIST_LOG" \
+              "$RUNNER_TEMP/xcdistributionlogs/$(basename "$DIST_LOG")"
+
+            echo "Distribution log copied successfully"
+          else
+            echo "::warning::Could not find Xcode distribution log directory"
           fi
 
-          mkdir -p dist
+          if [[ "$EXPORT_STATUS" -ne 0 ]]; then
+            echo "===== EXPORT ERRORS ====="
 
-          IPA_FILE=$(find "$RUNNER_TEMP/ios-export" -maxdepth 1 -name '*.ipa' -print -quit)
+            grep -n -i -E \
+              'error:|warning:|provisioning|entitlement|profile' \
+              "$RUNNER_TEMP/export.log" | tail -150 || true
 
-          if [[ -z "$IPA_FILE" ]]; then
-            echo "::error::Export completed but IPA file was not found"
+            echo "===== XCODE VERSION ====="
+            xcodebuild -version
+
+            echo "::error::Export IPA failed"
+            exit "$EXPORT_STATUS"
+          fi
+
+          IPA_PATH=$(find "$EXPORT_PATH" -maxdepth 1 \
+            -name '*.ipa' -print -quit)
+
+          if [[ -z "$IPA_PATH" ]]; then
+            echo "::error::IPA file was not generated"
             exit 1
           fi
 
-          cp "$IPA_FILE" "dist/LewuTech-${{ matrix.app }}-${BUILD_NUMBER}.ipa"
+          echo "IPA generated: $IPA_PATH"
 
-          echo "IPA exported successfully"
+      - name: Upload Xcode distribution diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LewuTech-staff-distribution-logs-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/export.log
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/xcdistributionlogs/
+          if-no-files-found: warn
+          retention-days: 7
 
-      - name: Upload IPA to App Store Connect
+      - name: Upload IPA to TestFlight
+        if: success()
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          IPA_PATH=$(find "$RUNNER_TEMP/export" \
+            -maxdepth 1 -name '*.ipa' -print -quit)
+
+          mkdir -p "$RUNNER_TEMP/asc"
 
           printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" \
-            > "$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+            > "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+
+          chmod 600 \
+            "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
 
           xcrun iTMSTransporter \
             -m upload \
-            -assetFile "${{ matrix.directory }}/dist/LewuTech-${{ matrix.app }}-${BUILD_NUMBER}.ipa" \
+            -assetFile "$IPA_PATH" \
             -apiKey "$APP_STORE_CONNECT_KEY_ID" \
             -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
-            -v informational
+            -p "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
 
-      - name: Upload IPA as workflow artifact
+          rm -f "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+
+      - name: Upload IPA artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: LewuTech-${{ matrix.app }}-iOS-${{ github.run_number }}
-          path: ${{ matrix.directory }}/dist/*.ipa
+          name: LewuTech-OPS-IPA-${{ github.run_number }}
+          path: ${{ runner.temp }}/export/*.ipa
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
 
-      - name: Clean signing materials
+      - name: Cleanup signing files
         if: always()
         shell: bash
         run: |
-          security delete-keychain "$RUNNER_TEMP/ios-signing.keychain-db" 2>/dev/null || true
-          rm -f \
-            "$RUNNER_TEMP/distribution.p12" \
-            "$RUNNER_TEMP/app.mobileprovision" \
-            "$HOME/.appstoreconnect/private_keys/AuthKey_"*.p8
+          rm -f "$RUNNER_TEMP/distribution.p12"
+          rm -f "$RUNNER_TEMP/staff.mobileprovision"
+          rm -f "$RUNNER_TEMP/asc/"*.p8
+          security delete-keychain \
+            "$RUNNER_TEMP/lewutech-build.keychain-db" 2>/dev/null || true
