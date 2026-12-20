@@ -391,12 +391,20 @@ jobs:
 
           echo "===== EXPORT STATUS: $EXPORT_STATUS ====="
 
-          if [[ "$EXPORT_STATUS" -ne 0 ]]; then
-            grep -n -i -E 'error:|warning:|provisioning' \
-              "$RUNNER_TEMP/export.log" | tail -100 || true
+          iif [[ "$EXPORT_STATUS" -ne 0 ]]; then
+              echo "===== EXPORT ERRORS ====="
+              grep -n -i -E 'error:|warning:|provisioning|entitlement|profile' \
+                "$RUNNER_TEMP/export.log" | tail -150 || true
 
-            echo "::error::Export IPA failed"
-            exit "$EXPORT_STATUS"
+              echo "===== XCODE DISTRIBUTION LOG FILES ====="
+              find "$HOME/Library/Logs" "$RUNNER_TEMP" \
+                -type f -mmin -30 -print 2>/dev/null | head -100 || true
+
+              echo "===== XCODE VERSION ====="
+              xcodebuild -version
+
+              echo "::error::Export IPA failed"
+              exit "$EXPORT_STATUS"
           fi
 
           mkdir -p dist
