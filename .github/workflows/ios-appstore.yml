@@ -474,7 +474,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-            - name: Upload IPA to TestFlight
+      - name: Upload IPA to TestFlight
         if: success()
         shell: bash
         run: |
@@ -490,25 +490,30 @@ jobs:
 
           mkdir -p "$RUNNER_TEMP/asc"
 
-          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" \
-            > "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          KEY_PATH="$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          API_KEY_JSON="$RUNNER_TEMP/asc/api_key.json"
 
-          chmod 600 \
-            "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-          cat > "$RUNNER_TEMP/asc/api_key.json" <<JSON
-          {
-            "key_id": "$APP_STORE_CONNECT_KEY_ID",
-            "issuer_id": "$APP_STORE_CONNECT_ISSUER_ID",
-            "key": "$APP_STORE_CONNECT_PRIVATE_KEY",
-            "in_house": false
-          }
-          JSON
+          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          ruby -rjson -e '
+            data = {
+              key_id: ENV.fetch("APP_STORE_CONNECT_KEY_ID"),
+              issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+              key: ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY"),
+              in_house: false
+            }
+            File.write(ARGV[0], JSON.pretty_generate(data))
+          ' "$API_KEY_JSON"
+
           gem install fastlane --no-document
 
           fastlane pilot upload \
             --ipa "$IPA_PATH" \
-            --api_key_path "$RUNNER_TEMP/asc/api_key.json" \
+            --api_key_path "$API_KEY_JSON" \
             --skip_waiting_for_build_processing true
+
+          echo "TestFlight upload command completed successfully."
 
       - name: Upload IPA artifact
         if: success()
@@ -525,6 +530,6 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/distribution.p12"
           rm -f "$RUNNER_TEMP/staff.mobileprovision"
-          rm -f "$RUNNER_TEMP/asc/"*.p8
+          rm -rf "$RUNNER_TEMP/asc/"
           security delete-keychain \
             "$RUNNER_TEMP/lewutech-build.keychain-db" 2>/dev/null || true
