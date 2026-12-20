@@ -474,7 +474,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload IPA to TestFlight
+            - name: Upload IPA to TestFlight
         if: success()
         shell: bash
         run: |
@@ -483,6 +483,11 @@ jobs:
           IPA_PATH=$(find "$RUNNER_TEMP/export" \
             -maxdepth 1 -name '*.ipa' -print -quit)
 
+          if [[ -z "$IPA_PATH" ]]; then
+            echo "::error::IPA file not found"
+            exit 1
+          fi
+
           mkdir -p "$RUNNER_TEMP/asc"
 
           printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" \
@@ -490,15 +495,20 @@ jobs:
 
           chmod 600 \
             "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          cat > "$RUNNER_TEMP/asc/api_key.json" <<JSON
+          {
+            "key_id": "$APP_STORE_CONNECT_KEY_ID",
+            "issuer_id": "$APP_STORE_CONNECT_ISSUER_ID",
+            "key": "$APP_STORE_CONNECT_PRIVATE_KEY",
+            "in_house": false
+          }
+          JSON
+          gem install fastlane --no-document
 
-          xcrun iTMSTransporter \
-            -m upload \
-            -assetFile "$IPA_PATH" \
-            -apiKey "$APP_STORE_CONNECT_KEY_ID" \
-            -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
-            -p "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-
-          rm -f "$RUNNER_TEMP/asc/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          fastlane pilot upload \
+            --ipa "$IPA_PATH" \
+            --api_key_path "$RUNNER_TEMP/asc/api_key.json" \
+            --skip_waiting_for_build_processing true
 
       - name: Upload IPA artifact
         if: success()
