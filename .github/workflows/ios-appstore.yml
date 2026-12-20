@@ -391,7 +391,7 @@ jobs:
 
           echo "===== EXPORT STATUS: $EXPORT_STATUS ====="
 
-          iif [[ "$EXPORT_STATUS" -ne 0 ]]; then
+          if [[ "$EXPORT_STATUS" -ne 0 ]]; then
               echo "===== EXPORT ERRORS ====="
               grep -n -i -E 'error:|warning:|provisioning|entitlement|profile' \
                 "$RUNNER_TEMP/export.log" | tail -150 || true
